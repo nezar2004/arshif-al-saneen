@@ -131,8 +131,10 @@ exports.management=onCall({maxInstances:5},async request=>{
   }
   if(data.action==='publish') {
     const uid=request.auth.uid;
+    const year=data.year||null, term=data.term||null;
     if(!uuid.test(data.batch)||!['mid','final','quiz','makeup'].includes(data.kind)||
-      !['first','second','summer'].includes(data.term)||!/^20\d{2}$/.test(data.year)||
+      (term!==null&&!['first','second','summer'].includes(term))||
+      (year!==null&&(typeof year!=='string'||!/^20\d{2}$/.test(year)))||
       typeof data.subject!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(data.subject)) invalid('تحقق من تصنيف الدفعة.');
     const title=text(data.title,160);
     const files=data.files;
@@ -157,14 +159,14 @@ exports.management=onCall({maxInstances:5},async request=>{
       }
     }));
     await db.runTransaction(async tx=>{
-      const [subject,year,existing]=await tx.getAll(db.doc('subjects/'+data.subject),db.doc('years/'+data.year),ref);
+      const [subject,existing,yearRecord]=await tx.getAll(db.doc('subjects/'+data.subject),ref,...(year?[db.doc('years/'+year)]:[]));
       if(existing.exists){
         const old=existing.data();
         if(old.uploader!==uid||JSON.stringify(old.files)!==JSON.stringify(paths))throw new HttpsError('already-exists','هذه الدفعة موجودة.');
         return;
       }
-      if(subject.data()?.active!==true||year.data()?.active!==true)invalid('اختر مادة وسنة مفعّلتين.');
-      tx.create(ref,{title,subject:data.subject,year:data.year,term:data.term,kind:data.kind,files:paths,uploader:uid,createdAt:Timestamp.now()});
+      if(subject.data()?.active!==true||(year&&yearRecord.data()?.active!==true))invalid('اختر مادة مفعّلة وسنة مفعّلة إن حدّدتها.');
+      tx.create(ref,{title,subject:data.subject,year,term,kind:data.kind,files:paths,uploader:uid,createdAt:Timestamp.now()});
     });
     return {ok:true};
   }
