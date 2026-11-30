@@ -147,7 +147,7 @@ exports.management=onCall({maxInstances:5},async request=>{
       let info;
       try { [info]=await object.getMetadata(); }
       catch(error){if(Number(error.code)===404)invalid('إحدى الصور لم يكتمل رفعها.');throw error;}
-      if(images[info.contentType]!==path.split('.').pop()||Number(info.size)<1||Number(info.size)>10485760) invalid('صيغة إحدى الصور أو حجمها غير صالح.');
+      if(images[info.contentType]!==path.split('.').pop()||!Number.isSafeInteger(Number(info.size))||Number(info.size)<1||Number(info.size)>10485760) invalid('صيغة إحدى الصور أو حجمها غير صالح.');
       const [head]=await object.download({start:0,end:11});
       const hex=head.toString('hex');
       const valid=info.contentType==='image/jpeg'?hex.startsWith('ffd8ff'):
