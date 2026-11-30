@@ -4,7 +4,14 @@ import {communityPanel,examConversation} from '/community.js';
 const kinds={mid:'ميد',final:'فاينل',quiz:'كويز',makeup:'ميك أب',general:'سنوات عامة',mixed:'ميد وفاينل',first:'فيرست',second:'سكند'};
 const terms={first:'الأول',second:'الثاني',summer:'الصيفي'};
 export const normalize=value=>String(value??'').toLowerCase().normalize('NFKC').replace(/[\u064b-\u065fـ]/g,'').replace(/[أإآ]/g,'ا').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632));
-const sectionOf=subject=>subject.section?.trim()||'مواد أخرى';
+const courseSections={
+  CIS:'CIS — نظم المعلومات الحاسوبية',CS:'CS — علوم الحاسوب',CYS:'CYS — الأمن السيبراني',
+  BIT:'BIT — تكنولوجيا معلومات الأعمال',DA:'DA — علم البيانات والذكاء الاصطناعي',LAB:'LAB — اللابات'
+};
+function sectionOf(subject){
+  const prefix=subject.name?.match(/\b(CIS|CS|CYS|BIT|DA|LAB)\s*[-–—]?\s*\d/iu)?.[1].toUpperCase();
+  return subject.section?.trim()||courseSections[prefix]||'مواد أخرى';
+}
 const order=['CIS','CS','CYS','BIT','LAB','DA','OTHER'];
 function rank(section){
   const index=order.indexOf(section.split(' ')[0]);
