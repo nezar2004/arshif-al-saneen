@@ -171,6 +171,20 @@ exports.management=onCall({maxInstances:5},async request=>{
     return {ok:true};
   }
   if(role!=='owner')throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع فقط.');
+  if(data.action==='deleteSubject'){
+    const id=data.subject;
+    if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id))invalid('اختر مادة صالحة.');
+    const ref=db.doc('subjects/'+id);
+    await db.runTransaction(async tx=>{
+      if(!(await tx.get(ref)).exists)return;
+      const exams=await tx.get(db.collection('examBatches').where('subject','==',id).limit(1));
+      const summaries=await tx.get(db.collection('summaries').where('subject','==',id).limit(1));
+      if(!exams.empty||!summaries.empty)
+        throw new HttpsError('failed-precondition','المادة مرتبطة بامتحانات أو ملخصات. استخدم الأرشفة لإخفائها عن الطلاب.');
+      tx.delete(ref);
+    });
+    return {ok:true};
+  }
   if(data.action==='invite'){
     const email=text(data.email,254).toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))invalid('أدخل بريدًا صالحًا للمساعد.');
