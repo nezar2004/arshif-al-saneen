@@ -27,7 +27,7 @@ function supabaseBucket(){
       },
       async getMetadata(){
         const data=await (await request('object/info/'+object)).json();
-        return [{size:data.metadata?.size,contentType:data.metadata?.mimetype}];
+        return [{size:data.size??data.contentLength??data.metadata?.size,contentType:data.contentType??data.mimetype??data.metadata?.mimetype}];
       },
       async save(bytes,{contentType}){
         await request('object/'+object,{method:'POST',headers:{'Content-Type':contentType,'x-upsert':'false'},body:bytes});
