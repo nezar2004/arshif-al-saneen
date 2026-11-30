@@ -1,4 +1,4 @@
-import {addDoc,collection,doc,setDoc,updateDoc,getDocs,query,where} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {addDoc,collection,doc,setDoc,updateDoc,getDocs,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {ref,uploadBytes} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 import {sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {encodeFile} from '/community.js';
@@ -13,6 +13,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   main.append(nav);
   const section=node('div');
   main.append(section);
+  let stopWatchingAccounts=()=>{};
   const list=async name=>(await getDocs(collection(db,name))).docs.map(item=>({id:item.id,...item.data()}));
   const button=(label,run)=>{
     const b=node('button',label,{type:'button'});
@@ -118,7 +119,8 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   async function accounts(assistants){
     const key=assistants?'assistants':'students';
     const box=card(assistants?'المساعدون':'الطلاب');
-    const roles=await list('roles');
+    let roles=assistants?await list('roles'):null;
+    if(!box.isConnected)return;
     if(assistants){
       const form=node('form');
       field(form,'بريد المساعد','email',{type:'email',maxlength:254,dir:'ltr'});
@@ -129,11 +131,14 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       },report);
       box.append(form);
     }
-    const records=assistants?roles.filter(item=>item.role==='assistant'):await list('students');
+    let records=assistants?roles.filter(item=>item.role==='assistant'):[];
+    const total=node('p','جارٍ تحميل عدد الطلاب…',{class:'muted',role:'status'});
     const search=node('input','',{type:'search',placeholder:assistants?'ابحث بالبريد':'ابحث بالاسم أو الرقم أو البريد','aria-label':assistants?'ابحث عن مساعد':'ابحث عن طالب'});
-    const results=node('div'), empty=node('p','لا توجد نتائج.');
+    const results=node('div'), empty=node('p','لا توجد نتائج.',{hidden:''});
+    if(!assistants)box.append(total);
     box.append(search,results,empty);
     function render(){
+      if(!roles)return;
       const term=search.value.trim().toLowerCase();
       results.replaceChildren();
       for(const item of records){
@@ -153,7 +158,21 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       }
       empty.hidden=Boolean(results.childElementCount);
     }
-    search.oninput=render;render();
+    search.oninput=render;
+    if(assistants){render();return;}
+    const read=snapshot=>snapshot.docs.map(item=>({id:item.id,...item.data()}));
+    const stopStudents=onSnapshot(collection(db,'students'),snapshot=>{
+      if(!box.isConnected)return;
+      records=read(snapshot);
+      total.textContent='عدد الطلاب المسجّلين: '+new Intl.NumberFormat('ar-JO').format(snapshot.size);
+      render();
+    },()=>{if(box.isConnected)total.textContent='تعذّر تحديث عدد الطلاب.';});
+    const stopRoles=onSnapshot(collection(db,'roles'),snapshot=>{
+      if(!box.isConnected)return;
+      roles=read(snapshot);
+      render();
+    },()=>{if(box.isConnected)report('تعذّر تحديث حالة الحسابات.',true);});
+    stopWatchingAccounts=()=>{stopStudents();stopRoles();};
   }
   async function review(){
     const [inbox,subjects]=await Promise.all([community({action:'inbox'}),list('subjects')]);
@@ -196,6 +215,8 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   const pages={upload:['رفع الصور',upload]};
   if(owner)Object.assign(pages,{catalog:['المواد والسنوات',catalog],students:['الطلاب',()=>accounts(false)],assistants:['المساعدون',()=>accounts(true)],review:['المراجعة والملخصات',review]});
   async function show(key,notice=''){
+    stopWatchingAccounts();
+    stopWatchingAccounts=()=>{};
     nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===key)));
     section.replaceChildren();
     try{await pages[key][1]();if(notice)report(notice);}
