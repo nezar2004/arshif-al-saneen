@@ -98,6 +98,10 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
         input.value=item.name;selected=item;save.textContent='حفظ الاسم';input.focus();
       }),button(item.active?'أرشفة':'تفعيل',async()=>{
         await updateDoc(doc(db,'subjects',item.id),{active:!item.active});await show('catalog','تم تحديث حالة المادة.');
+      }),button('حذف المادة',async()=>{
+        if(!window.confirm('هل تريد حذف مادة «'+item.name+'» نهائيًا؟'))return;
+        await manage({action:'deleteSubject',subject:item.id});
+        await show('catalog','تم حذف المادة.');
       })));
     }
     const yearsBox=card('السنوات'),yearsForm=node('form');
