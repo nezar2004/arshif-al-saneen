@@ -36,15 +36,13 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   }
   async function upload(){
     const box=card('رفع صور امتحان'),form=node('form');
-    const [subjects,years]=await Promise.all([list('subjects'),list('years')]);
+    const subjects=await list('subjects');
     field(form,'عنوان الامتحان','title',{maxlength:160});
     select(form,'المادة','subject',subjects.filter(s=>s.active).map(s=>[s.id,s.name]));
-    select(form,'السنة','year',years.filter(y=>y.active).map(y=>[y.id,y.id]).sort().reverse());
-    select(form,'الفصل','term',Object.entries(terms));
     select(form,'نوع الامتحان','kind',Object.entries(kinds));
     const input=field(form,'الصور بالترتيب المطلوب','images',{type:'file',multiple:'',accept:'image/jpeg,image/png,image/webp'});
     form.append(node('p','حتى ٢٠ صورة في الدفعة، و١٠ ميغابايت لكل صورة.',{class:'muted'}));
-    if(!subjects.some(s=>s.active)||!years.some(y=>y.active))box.append(node('p','يجب تفعيل مادة وسنة أولًا.',{class:'muted'}));
+    if(!subjects.some(s=>s.active))box.append(node('p','يجب تفعيل مادة أولًا.',{class:'muted'}));
     let pending;
     const progress=node('p','',{role:'status','aria-live':'polite',class:'muted'});
     input.onchange=()=>{pending=undefined;progress.textContent=Array.from(input.files,f=>f.name).join('، ');};
