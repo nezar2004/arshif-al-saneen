@@ -10,7 +10,8 @@ const courseSections={
 };
 function sectionOf(subject){
   const prefix=subject.name?.match(/\b(CIS|CS|CYS|BIT|DA|LAB)\s*[-–—]?\s*\d/iu)?.[1].toUpperCase();
-  return subject.section?.trim()||courseSections[prefix]||'مواد أخرى';
+  const laboratory=/^(?:لاب(?:\s|$)|مختبر(?:\s|$))|\b(?:lab|laboratory)\b/iu.test(subject.name??'');
+  return subject.section?.trim()||(laboratory?courseSections.LAB:courseSections[prefix])||'مواد أخرى';
 }
 const order=['CIS','CS','CYS','BIT','LAB','DA','OTHER'];
 function rank(section){
