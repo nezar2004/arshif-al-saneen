@@ -270,7 +270,6 @@ async function activeStudent(request){
   return profile.data();
 }
 exports.announcements=onCall({maxInstances:5},async request=>{
-  await activeStudent(request);
   const snap=await db.doc('siteConfig/announcement').get();
   const value=snap.data()||{};
   return {text:text(value.text,280)||'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.',active:value.active!==false};
