@@ -49,9 +49,11 @@ function formFrame(title,description){
   const body=main.querySelector('#body');
   body.append(node('h1',title),node('p',description,{class:'muted'}));
   if(['/','/staff','/register','/activate','/reset','/verify'].includes(route)){
-    const banner=announcementBar();
+    const banner=announcementBar(cachedAnnouncement());
     body.prepend(banner);
-    updateAnnouncement(banner);
+    // Do not make the first paint wait on the free Render instance or a
+    // Firebase callable. Refresh the text quietly after the page is usable.
+    deferAnnouncementUpdate(banner);
   }
   document.title=title+' | سنوات IT';
   return body;
@@ -68,6 +70,13 @@ function deliveryNotice(title,text){
 }
 const defaultAnnouncement='تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
 const gazaPrayer='اللهم احفظ أهلنا في غزة، وكن لهم عونًا ونصيرًا في هذا البرد والمطر، وآوِ من لا مأوى له، ودفّئهم وارحم ضعفهم وفرّج كربهم.';
+const announcementCacheKey='archive-announcement-text';
+function cachedAnnouncement(){
+  try{return localStorage.getItem(announcementCacheKey)||defaultAnnouncement;}catch{return defaultAnnouncement;}
+}
+function cacheAnnouncement(value){
+  try{localStorage.setItem(announcementCacheKey,value);}catch{}
+}
 function announcementBar(text=defaultAnnouncement){
   const bar=node('aside','',{class:'announcement-bar','aria-label':'إعلانات الموقع'});
   const stack=node('div','',{class:'announcement-stack'});
@@ -81,8 +90,13 @@ function announcementBar(text=defaultAnnouncement){
   stack.append(viewport,node('p',gazaPrayer,{class:'announcement-prayer','role':'note'}));
   bar.append(stack);return bar;
 }
+function deferAnnouncementUpdate(target){
+  const run=()=>updateAnnouncement(target);
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:2500});
+  else window.setTimeout(run,1200);
+}
 async function updateAnnouncement(target){
-  if(!app)return;
+  if(!app||!target?.isConnected)return;
   try{
     const result=(await httpsCallable(functions,'announcements')({})).data;
     // Keep the announcement visible on authentication pages even when the
@@ -93,14 +107,18 @@ async function updateAnnouncement(target){
       target.remove();
       return;
     }
-    target.replaceWith(announcementBar(typeof result?.text==='string'&&result.text.trim()?result.text:defaultAnnouncement));
+    const value=typeof result?.text==='string'&&result.text.trim()?result.text.trim():defaultAnnouncement;
+    cacheAnnouncement(value);
+    if(target.isConnected)target.replaceWith(announcementBar(value));
   }catch{}
 }
 async function studentAnnouncement(){
   try{
     const result=(await httpsCallable(functions,'announcements')({})).data;
     if(result?.active===false)return null;
-    return announcementBar(typeof result?.text==='string'&&result.text.trim()?result.text:defaultAnnouncement);
+    const value=typeof result?.text==='string'&&result.text.trim()?result.text.trim():defaultAnnouncement;
+    cacheAnnouncement(value);
+    return announcementBar(value);
   }catch{return announcementBar(defaultAnnouncement);}
 }
 function explain(error){
