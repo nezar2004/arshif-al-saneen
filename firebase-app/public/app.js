@@ -48,6 +48,11 @@ function formFrame(title,description){
   main.querySelector(route==='/staff'?'nav a:last-child':'nav a:first-child').setAttribute('aria-current','page');
   const body=main.querySelector('#body');
   body.append(node('h1',title),node('p',description,{class:'muted'}));
+  if(route==='/register'){
+    const banner=announcementBar();
+    body.prepend(banner);
+    updateAnnouncement(banner);
+  }
   document.title=title+' | سنوات IT';
   return body;
 }
@@ -64,12 +69,17 @@ function deliveryNotice(title,text){
 const defaultAnnouncement='تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
 function announcementBar(text=defaultAnnouncement){
   const bar=node('aside','',{class:'announcement-bar','aria-label':'إعلانات الموقع'});
-  bar.append(node('span','!',{class:'announcement-icon','aria-hidden':'true'}));
-  const copy=node('div','',{class:'announcement-copy'});
-  copy.append(node('strong','إعلان الموقع'));
   const viewport=node('div','',{class:'announcement-viewport','aria-label':'نص الإعلان المتحرك'});
   viewport.append(node('span',text,{class:'announcement-track'}));
-  copy.append(viewport);bar.append(copy);return bar;
+  bar.append(viewport);return bar;
+}
+async function updateAnnouncement(target){
+  if(!app)return;
+  try{
+    const result=(await httpsCallable(functions,'announcements')({})).data;
+    if(result?.active===false){target.remove();return;}
+    target.replaceWith(announcementBar(typeof result?.text==='string'&&result.text.trim()?result.text:defaultAnnouncement));
+  }catch{}
 }
 async function studentAnnouncement(){
   try{
