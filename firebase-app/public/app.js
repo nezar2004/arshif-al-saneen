@@ -67,8 +67,10 @@ function deliveryNotice(title,text){
   return notice;
 }
 const defaultAnnouncement='تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
+const gazaPrayer='اللهم احفظ أهلنا في غزة، وكن لهم عونًا ونصيرًا في هذا البرد والمطر، وآوِ من لا مأوى له، ودفّئهم وارحم ضعفهم وفرّج كربهم.';
 function announcementBar(text=defaultAnnouncement){
   const bar=node('aside','',{class:'announcement-bar','aria-label':'إعلانات الموقع'});
+  const stack=node('div','',{class:'announcement-stack'});
   const viewport=node('div','',{class:'announcement-viewport','aria-label':'نص الإعلان المتحرك'});
   const displayText=String(text||defaultAnnouncement).trim().replace(/\s*\r?\n\s*/g,'\u00a0\u00a0\u00a0');
   const track=node('span','',{class:'announcement-track'});
@@ -76,7 +78,8 @@ function announcementBar(text=defaultAnnouncement){
   const gap=()=>node('span','\u00a0\u00a0\u00a0',{class:'announcement-gap','aria-hidden':'true'});
   track.append(copy(),gap(),copy(true),gap());
   viewport.append(track);
-  bar.append(viewport);return bar;
+  stack.append(viewport,node('p',gazaPrayer,{class:'announcement-prayer','role':'note'}));
+  bar.append(stack);return bar;
 }
 async function updateAnnouncement(target){
   if(!app)return;
