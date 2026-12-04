@@ -48,7 +48,7 @@ function formFrame(title,description){
   main.querySelector(route==='/staff'?'nav a:last-child':'nav a:first-child').setAttribute('aria-current','page');
   const body=main.querySelector('#body');
   body.append(node('h1',title),node('p',description,{class:'muted'}));
-  if(route==='/register'){
+  if(['/','/staff','/register','/activate','/reset','/verify'].includes(route)){
     const banner=announcementBar();
     body.prepend(banner);
     updateAnnouncement(banner);
