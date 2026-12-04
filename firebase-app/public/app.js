@@ -56,6 +56,11 @@ function message(parent){
   parent.append(status);
   return (text,error=false)=>{status.textContent=text;status.dataset.error=String(error);};
 }
+function deliveryNotice(title,text){
+  const notice=node('aside','',{class:'delivery-note',role:'note'});
+  notice.append(node('strong',title),node('p',text));
+  return notice;
+}
 function explain(error){
   if(error?.code?.startsWith('functions/')&&!['functions/internal','functions/unknown','functions/unavailable'].includes(error.code)) return error.message;
   if(error?.code==='auth/too-many-requests')return 'محاولات كثيرة. جرّب بعد قليل.';
@@ -111,6 +116,7 @@ const checks=[
 async function register(){
   const body=formFrame('إنشاء حساب طالب','أدخل بياناتك واختر المواد اللي بتدرسها.');
   const report=message(body), form=node('form','',{class:'register'});
+  body.append(deliveryNotice('تنبيه بخصوص رسالة التفعيل','بعد إنشاء الحساب ستصلك رسالة تفعيل على بريدك الجامعي. إذا لم تظهر في البريد الوارد، افحص مجلد البريد غير المهم (Junk) أو مجلد أخرى (Other).'));
   field(form,'الاسم الكامل','fullName',{autocomplete:'name',maxlength:120});
   field(form,'الرقم الجامعي','number',numAttrs);
   universityEmailField(form);
@@ -183,6 +189,7 @@ const session=()=>new Promise(resolve=>{const stop=onAuthStateChanged(auth,user=
 async function verify(){
   const body=formFrame('فعّل بريدك الإلكتروني','افتح رابط التفعيل في بريدك، ثم ارجع وأكمل التسجيل.');
   const report=message(body);
+  body.append(deliveryNotice('لم تجد رسالة التفعيل؟','افتح بريدك الجامعي وابحث في البريد غير المهم (Junk) أو مجلد أخرى (Other)، ثم اختر "ليست رسالة غير مهمة" واضغط رابط تفعيل الحساب.'));
   if(location.search.includes('resend=1'))report('تعذّر إرسال الرسالة. جرّب إعادة الإرسال.',true);
   const form=node('form');
   submit(form,'أكمل التسجيل',async()=>{
@@ -238,3 +245,4 @@ else if(route==='/staff')login(true);
 else if(route==='/activate')login(false,true);
 else if(route==='/library'||route==='/workspace')dashboard(route==='/workspace');
 else login();
+
