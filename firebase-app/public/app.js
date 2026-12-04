@@ -85,7 +85,14 @@ async function updateAnnouncement(target){
   if(!app)return;
   try{
     const result=(await httpsCallable(functions,'announcements')({})).data;
-    if(result?.active===false){target.remove();return;}
+    // Keep the announcement visible on authentication pages even when the
+    // admin has temporarily disabled the editable announcement. The default
+    // text and Gaza prayer are still useful before a student signs in.
+    if(result?.active===false){
+      if(['/','/staff','/register','/activate','/reset','/verify'].includes(route))return;
+      target.remove();
+      return;
+    }
     target.replaceWith(announcementBar(typeof result?.text==='string'&&result.text.trim()?result.text:defaultAnnouncement));
   }catch{}
 }
