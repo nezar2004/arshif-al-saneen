@@ -5,6 +5,16 @@ import {encodeFile} from '/community.js';
 const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
 const kinds={mid:'ميد',final:'فاينل',quiz:'كويز',makeup:'ميك أب'};
 const terms={first:'الأول',second:'الثاني',summer:'الصيفي'};
+const courseSections={
+  CIS:'CIS — نظم المعلومات الحاسوبية',CS:'CS — علوم الحاسوب',CYS:'CYS — الأمن السيبراني',
+  BIT:'BIT — تكنولوجيا معلومات الأعمال',DA:'DA — علم البيانات والذكاء الاصطناعي',LAB:'LAB — اللابات'
+};
+const sectionOptions=Object.entries(courseSections).map(([key,label])=>[label,label]);
+const inferSection=name=>{
+  const prefix=String(name??'').match(/\b(CIS|CS|CYS|BIT|DA|LAB)\s*[-–—]?\s*\d/iu)?.[1]?.toUpperCase();
+  return courseSections[prefix]||'';
+};
+const subjectSection=subject=>String(subject?.section||'').trim()||inferSection(subject?.name);
 const size=10*1024*1024;
 export async function adminWorkspace({main,role,user,db,auth,storage,manage,community,node,field,message,submit}){
   const owner=role==='owner';
@@ -29,7 +39,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     const wrap=node('label',label), input=node('select','',{name,required:''});
     input.append(node('option','اختر',{value:''}));
     for(const [value,label] of options)input.append(node('option',label,{value}));
-    wrap.append(input);form.append(wrap);
+    wrap.append(input);form.append(wrap);return input;
   };
   function card(title){
     const box=node('section','',{class:'admin-card'});
@@ -39,7 +49,17 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     const box=card('رفع صور امتحان'),form=node('form');
     const subjects=await list('subjects');
     field(form,'عنوان الامتحان','title',{maxlength:160});
-    select(form,'المادة','subject',subjects.filter(s=>s.active).map(s=>[s.id,s.name]));
+    const sectionSelect=select(form,'القسم','section',sectionOptions);
+    const subjectSelect=select(form,'المادة','subject',[]);
+    const activeSubjects=subjects.filter(s=>s.active);
+    const refreshSubjects=()=>{
+      const chosen=sectionSelect.value;
+      subjectSelect.replaceChildren(node('option','اختر',{value:''}));
+      for(const item of activeSubjects.filter(subject=>subjectSection(subject)===chosen))
+        subjectSelect.append(node('option',item.name,{value:item.id}));
+      subjectSelect.disabled=!chosen;
+    };
+    sectionSelect.addEventListener('change',refreshSubjects);refreshSubjects();
     select(form,'نوع الامتحان','kind',Object.entries(kinds));
     const input=field(form,'الصور بالترتيب المطلوب','images',{type:'file',multiple:'',accept:'image/jpeg,image/png,image/webp'});
     form.append(node('p','حتى ٢٠ صورة في الدفعة، و١٠ ميغابايت لكل صورة.',{class:'muted'}));
@@ -79,6 +99,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     const [subjects,years]=await Promise.all([list('subjects'),list('years')]);
     const subjectsBox=card('المواد'),form=node('form');
     const input=field(form,'اسم المادة','name',{maxlength:120});
+    const sectionSelect=select(form,'القسم','section',sectionOptions);
     const save=node('button','إضافة المادة',{type:'submit',class:'primary'});
     let selected;
     form.append(save);
@@ -87,16 +108,18 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       try{
         const name=input.value.trim();
         if(!name){report('أدخل اسم المادة.',true);return;}
+        const sectionName=sectionSelect.value;
+        if(!sectionName){report('اختر القسم الذي تتبع له المادة.',true);return;}
         if(subjects.some(item=>item.name===name&&item.id!==selected?.id)){report('هذا الاسم موجود.',true);return;}
-        if(selected)await updateDoc(doc(db,'subjects',selected.id),{name});
-        else await addDoc(collection(db,'subjects'),{name,active:true});
+        if(selected)await updateDoc(doc(db,'subjects',selected.id),{name,section:sectionName});
+        else await addDoc(collection(db,'subjects'),{name,active:true,section:sectionName});
         await show('catalog','تم حفظ المادة.');
       }catch(error){report(error.message,true);}finally{save.disabled=false;}
     };
     subjectsBox.append(form);
     for(const item of subjects){
-      subjectsBox.append(row(item.name+(item.active?'':' · مؤرشفة'),button('تعديل الاسم',async()=>{
-        input.value=item.name;selected=item;save.textContent='حفظ الاسم';input.focus();
+      subjectsBox.append(row([item.name,subjectSection(item),item.active?'':'مؤرشفة'].filter(Boolean).join(' · '),button('تعديل',async()=>{
+        input.value=item.name;sectionSelect.value=subjectSection(item);selected=item;save.textContent='حفظ المادة';input.focus();
       }),button(item.active?'أرشفة':'تفعيل',async()=>{
         await updateDoc(doc(db,'subjects',item.id),{active:!item.active});await show('catalog','تم تحديث حالة المادة.');
       }),button('حذف المادة',async()=>{
@@ -227,3 +250,4 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   }
   await show('upload');
 }
+
