@@ -184,6 +184,17 @@ exports.management=onCall({maxInstances:5},async request=>{
     return {ok:true};
   }
   if(role!=='owner')throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع فقط.');
+  if(data.action==='announcementGet'){
+    const snap=await db.doc('siteConfig/announcement').get();
+    const value=snap.data()||{};
+    return {text:text(value.text,280)||'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.',active:value.active!==false};
+  }
+  if(data.action==='announcementSet'){
+    const value=text(data.text,280);
+    if(!value||typeof data.active!=='boolean')invalid('اكتب نص الإعلان واختر حالة الظهور.');
+    await db.doc('siteConfig/announcement').set({text:value,active:data.active,updatedAt:Timestamp.now(),updatedBy:request.auth.uid});
+    return {ok:true};
+  }
   if(data.action==='deleteSubject'){
     const id=data.subject;
     if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id))invalid('اختر مادة صالحة.');
@@ -258,6 +269,12 @@ async function activeStudent(request){
     throw new HttpsError('permission-denied','هذا الحساب لا يستطيع فتح المكتبة.');
   return profile.data();
 }
+exports.announcements=onCall({maxInstances:5},async request=>{
+  await activeStudent(request);
+  const snap=await db.doc('siteConfig/announcement').get();
+  const value=snap.data()||{};
+  return {text:text(value.text,280)||'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.',active:value.active!==false};
+});
 const push=require('./reminder-push.cjs').reminderPush({db});
 exports.reminders=onCall({maxInstances:5},async request=>{
   await activeStudent(request);
