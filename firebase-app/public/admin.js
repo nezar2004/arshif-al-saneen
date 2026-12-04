@@ -1,4 +1,4 @@
-import {addDoc,collection,doc,setDoc,updateDoc,getDocs,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {addDoc,collection,doc,setDoc,updateDoc,getDocs,getDoc,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {ref,uploadBytes} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 import {sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {encodeFile} from '/community.js';
@@ -197,6 +197,25 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     },()=>{if(box.isConnected)report('تعذّر تحديث حالة الحسابات.',true);});
     stopWatchingAccounts=()=>{stopStudents();stopRoles();};
   }
+  async function announcement(){
+    const box=card('شريط الإعلانات'),form=node('form');
+    const current=await manage({action:'announcementGet'});
+    const label=node('label','نص الإعلان');
+    const textarea=node('textarea','',{name:'text',maxlength:'280',rows:'4',class:'announcement-editor-text',required:''});
+    textarea.value=typeof current?.text==='string'&&current.text.trim()?current.text:'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
+    label.append(textarea);form.append(label);
+    const toggle=node('label','',{class:'announcement-toggle'}),active=node('input','',{type:'checkbox',name:'active'});
+    active.checked=current?.active!==false;
+    toggle.append(active,node('span','إظهار الإعلان للطلاب'));form.append(toggle);
+    form.append(node('p','يظهر الإعلان المتحرك داخل صفحة موادي للطلاب فقط.',{class:'muted'}));
+    submit(form,'حفظ الإعلان',async()=>{
+      const text=textarea.value.trim();
+      if(!text)throw new Error('اكتب نص الإعلان.');
+      await manage({action:'announcementSet',text,active:active.checked});
+      await show('announcement','تم حفظ الإعلان وتحديثه للطلاب.');
+    },report);
+    box.append(form);
+  }
   async function review(){
     const [inbox,subjects]=await Promise.all([community({action:'inbox'}),list('subjects')]);
     const summary=card('ملخصات المحاضرات'),form=node('form');
@@ -236,7 +255,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     }
   }
   const pages={upload:['رفع الصور',upload]};
-  if(owner)Object.assign(pages,{catalog:['المواد والسنوات',catalog],students:['الطلاب',()=>accounts(false)],assistants:['المساعدون',()=>accounts(true)],review:['المراجعة والملخصات',review]});
+  if(owner)Object.assign(pages,{catalog:['المواد والسنوات',catalog],students:['الطلاب',()=>accounts(false)],assistants:['المساعدون',()=>accounts(true)],announcement:['الإعلانات',announcement],review:['المراجعة والملخصات',review]});
   async function show(key,notice=''){
     stopWatchingAccounts();
     stopWatchingAccounts=()=>{};
