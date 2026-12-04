@@ -61,6 +61,23 @@ function deliveryNotice(title,text){
   notice.append(node('strong',title),node('p',text));
   return notice;
 }
+const defaultAnnouncement='تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
+function announcementBar(text=defaultAnnouncement){
+  const bar=node('aside','',{class:'announcement-bar','aria-label':'إعلانات الموقع'});
+  bar.append(node('span','!',{class:'announcement-icon','aria-hidden':'true'}));
+  const copy=node('div','',{class:'announcement-copy'});
+  copy.append(node('strong','إعلان الموقع'));
+  const viewport=node('div','',{class:'announcement-viewport','aria-label':'نص الإعلان المتحرك'});
+  viewport.append(node('span',text,{class:'announcement-track'}));
+  copy.append(viewport);bar.append(copy);return bar;
+}
+async function studentAnnouncement(){
+  try{
+    const result=(await httpsCallable(functions,'announcements')({})).data;
+    if(result?.active===false)return null;
+    return announcementBar(typeof result?.text==='string'&&result.text.trim()?result.text:defaultAnnouncement);
+  }catch{return announcementBar(defaultAnnouncement);}
+}
 function explain(error){
   if(error?.code?.startsWith('functions/')&&!['functions/internal','functions/unknown','functions/unavailable'].includes(error.code)) return error.message;
   if(error?.code==='auth/too-many-requests')return 'محاولات كثيرة. جرّب بعد قليل.';
@@ -212,6 +229,10 @@ async function verify(){
 async function dashboard(staff){
   main.className='dashboard';
   main.append(node('h1',staff?'مساحة الإدارة':'موادي'));
+  if(!staff){
+    const banner=await studentAnnouncement();
+    if(banner)main.append(banner);
+  }
   const report=message(main);
   if(!app){report('يلزم ربط Firebase لفتح هذه الصفحة.',true);return;}
   try{
