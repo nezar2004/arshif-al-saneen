@@ -12,7 +12,7 @@ app.disable('x-powered-by');
 app.set('trust proxy',1);
 app.get('/healthz',(_req,res)=>res.json({ok:true}));
 const parse=express.json({limit:'15mb'});
-for(const name of ['accounts','management','library','community','reminders']){
+for(const name of ['accounts','management','library','community','reminders','announcements']){
   app.post('/api/'+name,parse,(req,res)=>handlers[name](req,res));
 }
 app.post('/internal/reminders',reminderPush({db:getFirestore()}).dispatch);
@@ -27,3 +27,4 @@ app.use((error,_req,res,_next)=>{
 });
 const server=app.listen(Number(process.env.PORT||10000),'0.0.0.0');
 process.on('SIGTERM',()=>server.close(()=>process.exit(0)));
+
