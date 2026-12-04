@@ -71,7 +71,11 @@ function announcementBar(text=defaultAnnouncement){
   const bar=node('aside','',{class:'announcement-bar','aria-label':'إعلانات الموقع'});
   const viewport=node('div','',{class:'announcement-viewport','aria-label':'نص الإعلان المتحرك'});
   const displayText=String(text||defaultAnnouncement).trim().replace(/\s*\r?\n\s*/g,'\u00a0\u00a0\u00a0');
-  viewport.append(node('span',displayText,{class:'announcement-track'}));
+  const track=node('span','',{class:'announcement-track'});
+  const copy=(hidden=false)=>node('span',displayText,{class:'announcement-copy',...(hidden?{'aria-hidden':'true'}:{})});
+  const gap=()=>node('span','\u00a0\u00a0\u00a0',{class:'announcement-gap','aria-hidden':'true'});
+  track.append(copy(),gap(),copy(true),gap());
+  viewport.append(track);
   bar.append(viewport);return bar;
 }
 async function updateAnnouncement(target){
