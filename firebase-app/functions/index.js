@@ -14,6 +14,16 @@ const numberOf=value=>{
   return number;
 };
 const text=(value,max)=>typeof value==='string'&&value.trim().length<=max?value.trim():'';
+const courseSections={
+  CIS:'CIS — نظم المعلومات الحاسوبية',CS:'CS — علوم الحاسوب',CYS:'CYS — الأمن السيبراني',
+  BIT:'BIT — تكنولوجيا معلومات الأعمال',DA:'DA — علم البيانات والذكاء الاصطناعي',LAB:'LAB — اللابات'
+};
+const subjectSection=subject=>{
+  const explicit=text(subject?.section,160);
+  if(explicit)return explicit;
+  const prefix=String(subject?.name??'').match(/\b(CIS|CS|CYS|BIT|DA|LAB)\s*[-–—]?\s*\d/iu)?.[1]?.toUpperCase();
+  return courseSections[prefix]||'';
+};
 const validPassword=value=>typeof value==='string'&&value.length>=8&&value.length<=128&&/[A-Z]/.test(value)&&/\p{Nd}/u.test(value)&&/[^\p{L}\p{N}\s]/u.test(value);
 async function throttle(request,action,number) {
   const slot=Math.floor(Date.now()/600000);
@@ -132,9 +142,11 @@ exports.management=onCall({maxInstances:5},async request=>{
   if(data.action==='publish') {
     const uid=request.auth.uid;
     const year=data.year||null, term=data.term||null;
+    const section=text(data.section,160);
     if(!uuid.test(data.batch)||!['mid','final','quiz','makeup'].includes(data.kind)||
       (term!==null&&!['first','second','summer'].includes(term))||
       (year!==null&&(typeof year!=='string'||!/^20\d{2}$/.test(year)))||
+      (data.section!==undefined&&!section)||
       typeof data.subject!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(data.subject)) invalid('تحقق من تصنيف الدفعة.');
     const title=text(data.title,160);
     const files=data.files;
@@ -166,6 +178,7 @@ exports.management=onCall({maxInstances:5},async request=>{
         return;
       }
       if(subject.data()?.active!==true||(year&&yearRecord.data()?.active!==true))invalid('اختر مادة مفعّلة وسنة مفعّلة إن حدّدتها.');
+      if(section&&subjectSection(subject.data())!==section)invalid('القسم لا يطابق المادة المختارة.');
       tx.create(ref,{title,subject:data.subject,year,term,kind:data.kind,files:paths,uploader:uid,createdAt:Timestamp.now()});
     });
     return {ok:true};
@@ -411,3 +424,4 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
   }
   invalid('العملية غير متاحة.');
 });
+
