@@ -19,3 +19,6 @@
 .exam-sections > section > .grid { margin-block-start: 8px; }
 
 .brand-logo { display: block; object-fit: cover; border-radius: 50%; }
+
+.delivery-note{margin-top:18px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--wash);line-height:1.7}.delivery-note strong{display:block;margin-bottom:2px;color:var(--ink)}.delivery-note p{margin:0;color:var(--muted);font-size:.95rem}
+
