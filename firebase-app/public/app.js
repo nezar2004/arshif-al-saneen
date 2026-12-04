@@ -70,7 +70,8 @@ const defaultAnnouncement='تمت إضافة مواد وأسئلة جديدة إ
 function announcementBar(text=defaultAnnouncement){
   const bar=node('aside','',{class:'announcement-bar','aria-label':'إعلانات الموقع'});
   const viewport=node('div','',{class:'announcement-viewport','aria-label':'نص الإعلان المتحرك'});
-  viewport.append(node('span',text,{class:'announcement-track'}));
+  const displayText=String(text||defaultAnnouncement).trim().replace(/\s*\r?\n\s*/g,'\u00a0\u00a0\u00a0');
+  viewport.append(node('span',displayText,{class:'announcement-track'}));
   bar.append(viewport);return bar;
 }
 async function updateAnnouncement(target){
