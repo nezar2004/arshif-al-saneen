@@ -23,7 +23,8 @@ if(local){
   connectFunctionsEmulator(functions,'127.0.0.1',5001);
   connectStorageEmulator(storage,'127.0.0.1',9199);
 }
-const account=async data=>(await httpsCallable(functions,'accounts')(data)).data;\nconst warningCommunity=async data=>(await httpsCallable(functions,'community')(data)).data;
+const account=async data=>(await httpsCallable(functions,'accounts')(data)).data;
+const warningCommunity=async data=>(await httpsCallable(functions,'community')(data)).data;
 const route=location.pathname.replace(/\/$/,'')||'/';
 function node(tag,text,props={}){const n=document.createElement(tag);if(text)n.textContent=text;for(const [k,v] of Object.entries(props))n.setAttribute(k,v);return n;}
 const link=(label,href)=>node('a',label,{href});
