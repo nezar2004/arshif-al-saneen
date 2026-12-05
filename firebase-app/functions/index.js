@@ -343,6 +343,7 @@ exports.reminders=onCall({maxInstances:5},async request=>{
   }
 });
 exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async request=>{
+  const data=request.data??{};
   if(data.action==='warningContact'){
     const uid=request.auth?.uid;
     if(!uid||!request.auth?.token?.email_verified)
@@ -368,7 +369,6 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
     });
   }
   const profile=await activeStudent(request);
-  const data=request.data??{};
   if(data.action==='list'){
     const [subjects,items]=await Promise.all([
       db.collection('subjects').where('active','==',true).get(),
