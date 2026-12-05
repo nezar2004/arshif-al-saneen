@@ -177,7 +177,51 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
           await manage({action:'deleteStudent',uid:item.id});
           await show(key,'تم حذف حساب الطالب.');
         }));
-        results.append(row(label+(record?.active?' · مفعّل':' · موقوف'),...controls));
+        if(!assistants&&record?.warning)controls.push(button('رفع التقييد',async()=>{
+          if(!window.confirm('رفع التنبيه وفتح حساب الطالب؟'))return;
+          await manage({action:'clearStudentWarning',uid:item.id});
+          await show(key,'تم رفع التقييد عن الحساب.');
+        }));
+        const itemRow=row(label+(record?.active?' · مفعّل':' · موقوف')+(record?.warning?' · عليه تنبيه':''),...controls);
+        if(!assistants&&owner){
+          const warningToggle=node('button','!',{
+            type:'button',class:'warning-trigger',
+            title:'إرسال تنبيه إلى '+(item.fullName||item.email||item.number),
+            'aria-label':'إرسال تنبيه إلى '+(item.fullName||item.email||item.number)
+          });
+          const panel=node('div','',{class:'student-warning-panel',hidden:''});
+          const warningForm=node('form');
+          const warningType=select(warningForm,'نوع التنبيه','warningType',[
+            ['name','تصحيح الاسم'],['photos','تنبيه بخصوص الصور'],['custom','تنبيه إداري']
+          ]);
+          const messageLabel=node('label','رسالة التنبيه');
+          const messageInput=node('textarea','',{name:'message',maxlength:'500',rows:'3',required:''});
+          messageLabel.append(messageInput);warningForm.append(messageLabel);
+          const days=field(warningForm,'المهلة بالأيام','deadlineDays',{type:'number',min:'1',max:'30',value:'7',inputmode:'numeric'});
+          const defaults={
+            name:'يرجى تعديل الاسم الكامل إلى اسمك الحقيقي من كلمتين على الأقل.',
+            photos:'تنبيه: يمنع تصوير أو مشاركة صور الأرشيف خارج الموقع.',
+            custom:'يرجى مراجعة إدارة الموقع لتصحيح بيانات الحساب.'
+          };
+          warningType.value=record?.warning?.type||'name';
+          messageInput.value=record?.warning?.message||defaults[warningType.value];
+          warningType.onchange=()=>{if(!messageInput.value.trim()||Object.values(defaults).includes(messageInput.value.trim()))messageInput.value=defaults[warningType.value];};
+          const actions=node('div','',{class:'warning-form-actions'});
+          const send=node('button','إرسال التنبيه وتقييد الحساب',{type:'submit',class:'primary'});
+          const cancel=node('button','إلغاء',{type:'button'});
+          actions.append(send,cancel);warningForm.append(actions);panel.append(warningForm);
+          warningToggle.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)messageInput.focus();};
+          cancel.onclick=()=>{panel.hidden=true;};
+          warningForm.onsubmit=async event=>{
+            event.preventDefault();send.disabled=true;report('');
+            try{
+              await manage({action:'warnStudent',uid:item.id,warningType:warningType.value,message:messageInput.value.trim(),deadlineDays:Number(days.value)});
+              await show(key,'تم إرسال التنبيه وتقييد الحساب حتى تصحيح المطلوب.');
+            }catch(error){report(error.message,true);send.disabled=false;}
+          };
+          itemRow.append(warningToggle,panel);
+        }
+        results.append(itemRow);
       }
       empty.hidden=Boolean(results.childElementCount);
     }
