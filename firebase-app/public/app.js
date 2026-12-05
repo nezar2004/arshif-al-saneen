@@ -23,7 +23,7 @@ if(local){
   connectFunctionsEmulator(functions,'127.0.0.1',5001);
   connectStorageEmulator(storage,'127.0.0.1',9199);
 }
-const account=async data=>(await httpsCallable(functions,'accounts')(data)).data;
+const account=async data=>(await httpsCallable(functions,'accounts')(data)).data;\nconst warningCommunity=async data=>(await httpsCallable(functions,'community')(data)).data;
 const route=location.pathname.replace(/\/$/,'')||'/';
 function node(tag,text,props={}){const n=document.createElement(tag);if(text)n.textContent=text;for(const [k,v] of Object.entries(props))n.setAttribute(k,v);return n;}
 const link=(label,href)=>node('a',label,{href});
@@ -133,6 +133,7 @@ function warningGate(warning){
     gate.append(node('p','المهلة حتى '+date+'. إذا لم يكتمل المطلوب سيتوقف الحساب تلقائيًا.',{class:'warning-deadline'}));
   }
   const report=message(gate);
+  const actions=node('div','',{class:'student-warning-actions'});
   if(warning.type==='name'){
     const form=node('form');
     field(form,'الاسم الكامل الصحيح','fullName',{autocomplete:'name',maxlength:120,minlength:5});
@@ -149,8 +150,34 @@ function warningGate(warning){
       try{await account({action:'acknowledgeWarning'});report('تم تسجيل إقرارك. انتظر مراجعة الإدارة.');}
       catch(error){report(explain(error),true);acknowledge.disabled=false;}
     };
-    gate.append(acknowledge);
+    actions.append(acknowledge);
   }
+
+  const contactButton=node('button','تواصل مع الإدارة',{type:'button','aria-expanded':'false','aria-controls':'warning-contact'});
+  const contactPanel=node('div','',{class:'student-warning-contact',id:'warning-contact',hidden:''});
+  contactPanel.append(
+    node('strong','طلب مراجعة القيد'),
+    node('p','اكتب اسمك الكامل ورقمك الجامعي حتى يصل الطلب للإدارة ويتم التحقق من الحساب ورفع القيد عند اكتمال المراجعة.',{class:'muted'})
+  );
+  const contactForm=node('form');
+  field(contactForm,'الاسم الكامل','fullName',{autocomplete:'name',maxlength:120,minlength:5});
+  field(contactForm,'الرقم الجامعي','number',{inputmode:'numeric',autocomplete:'username',dir:'ltr',maxlength:20,pattern:'[0-9٠-٩۰-۹]{4,20}'});
+  contactPanel.append(contactForm);
+  const contactReport=message(contactPanel);
+  submit(contactForm,'إرسال طلب رفع القيد',async data=>{
+    if(contactForm.dataset.sent==='true')return;
+    await warningCommunity({action:'warningContact',fullName:data.fullName,number:data.number});
+    contactForm.dataset.sent='true';
+    contactReport('تم إرسال طلبك للإدارة. اترك الصفحة كما هي إلى أن تتم مراجعة الطلب.');
+  },contactReport);
+  contactButton.onclick=()=>{
+    const open=contactPanel.hidden;
+    contactPanel.hidden=!open;
+    contactButton.setAttribute('aria-expanded',String(open));
+    if(open)contactForm.elements.fullName.focus();
+  };
+  actions.append(contactButton);
+  gate.append(actions,contactPanel);
   return gate;
 }
 function explain(error){
