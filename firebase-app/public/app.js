@@ -176,7 +176,16 @@ async function register(){
   const body=formFrame('إنشاء حساب طالب','أدخل بياناتك واختر المواد اللي بتدرسها.');
   const report=message(body), form=node('form','',{class:'register'});
   body.append(deliveryNotice('تنبيه بخصوص رسالة التفعيل','بعد إنشاء الحساب ستصلك رسالة تفعيل على بريدك الجامعي. إذا لم تظهر في البريد الوارد، افحص مجلد البريد غير المهم (Junk) أو مجلد أخرى (Other).'));
-  field(form,'الاسم الكامل','fullName',{autocomplete:'name',maxlength:120});
+  const fullName=field(form,'الاسم الكامل','fullName',{autocomplete:'name',maxlength:120,minlength:5});
+  const validateFullName=()=>{
+    const name=fullName.value.trim().replace(/\s+/g,' ');
+    const words=name.split(/[ '\u2019-]+/);
+    const compact=name.replace(/[ '\u2019-]/g,'').toLowerCase();
+    const valid=name.length>=5&&/^[\p{L}]+(?:[ '\u2019-][\p{L}]+){1,5}$/u.test(name)&&words.length>=2&&words.length<=6&&words.every(word=>word.length>=2)&&!/(.)\1{2,}/iu.test(name)&&!/(?:abcd|bcde|cdef|defg|efgh|qwer|wert|erty|rtyu|tyui|yuio|uiop|asdf|sdfg|dfgh|fghj|ghjk|hjkl|zxcv|xcvb|cvbn|vbnm)/i.test(compact);
+    fullName.setCustomValidity(valid?'':'اكتب اسمًا كاملًا صحيحًا من كلمتين على الأقل.');
+  };
+  fullName.addEventListener('input',validateFullName);
+  fullName.addEventListener('blur',validateFullName);
   field(form,'الرقم الجامعي','number',numAttrs);
   universityEmailField(form);
   field(form,'تاريخ الميلاد','birth',{type:'date',autocomplete:'bday',min:'1900-01-01',max:new Date().toISOString().slice(0,10)});
