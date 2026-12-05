@@ -80,6 +80,30 @@ exports.accounts=onCall({maxInstances:5},async request=>{
     });
     return {ok:true};
   }
+  if(['warningStatus','resolveNameWarning','acknowledgeWarning'].includes(data.action)){
+    const uid=request.auth?.uid;
+    if(!uid)throw new HttpsError('unauthenticated','سجّل دخولك أولًا.');
+    const roleRef=db.doc('roles/'+uid), roleSnap=await roleRef.get(), role=roleSnap.data();
+    if(role?.role!=='student'||role.active!==true)throw new HttpsError('permission-denied','الحساب غير متاح.');
+    const warning=role.warning;
+    if(!warning)return {status:'clear'};
+    const deadlineAt=warning.deadlineAt?.toMillis?.()??(typeof warning.deadlineAt==='number'?warning.deadlineAt:null);
+    if(deadlineAt&&deadlineAt<=Date.now()){
+      await roleRef.update({active:false,restricted:true,suspensionReason:'انتهت مهلة تصحيح البيانات.'});
+      await auth.updateUser(uid,{disabled:true});
+      return {status:'suspended',message:'انتهت مهلة تصحيح البيانات. تواصل مع صاحب الموقع لإعادة تفعيل الحساب.'};
+    }
+    if(data.action==='resolveNameWarning'){
+      if(warning.type!=='name')throw new HttpsError('failed-precondition','هذا التنبيه لا يتطلب تعديل الاسم.');
+      const fullName=text(data.fullName,120).replace(/\s+/g,' ');
+      if(!validFullName(fullName))invalid('اكتب اسمًا كاملًا صحيحًا من كلمتين على الأقل، باستخدام الأحرف فقط.');
+      await db.doc('students/'+uid).update({fullName});
+      await roleRef.update({warning:null,restricted:false,suspensionReason:null});
+      return {status:'clear'};
+    }
+    if(data.action==='acknowledgeWarning')await roleRef.update({'warning.acknowledged':true});
+    return {status:'pending',type:warning.type,message:warning.message,deadlineAt};
+  }
   if(!key&&!process.env.FIREBASE_AUTH_EMULATOR_HOST) throw new HttpsError('failed-precondition','إعداد Firebase غير مكتمل.');
   if(!['register','login'].includes(data.action)) invalid('الطلب غير صالح.');
   const number=numberOf(data.number);
@@ -195,6 +219,30 @@ exports.management=onCall({maxInstances:5},async request=>{
     return {ok:true};
   }
   if(role!=='owner')throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع فقط.');
+  if(data.action==='warnStudent'){
+    const studentUid=text(data.uid,128);
+    if(!/^[a-zA-Z0-9_-]{1,128}$/.test(studentUid))invalid('معرّف الحساب غير صالح.');
+    const roleRef=db.doc('roles/'+studentUid), roleData=(await roleRef.get()).data();
+    if(roleData?.role!=='student')throw new HttpsError('not-found','حساب الطالب غير موجود.');
+    const warningType=['name','photos','custom'].includes(data.warningType)?data.warningType:'custom';
+    const message=text(data.message,500);
+    const deadlineDays=Number(data.deadlineDays);
+    if(!message||!Number.isInteger(deadlineDays)||deadlineDays<1||deadlineDays>30)invalid('اكتب رسالة وحدد مهلة بين يوم و٣٠ يومًا.');
+    await roleRef.update({
+      warning:{type:warningType,message,deadlineAt:Timestamp.fromMillis(Date.now()+deadlineDays*86400000),createdAt:Timestamp.now(),createdBy:request.auth.uid,acknowledged:false},
+      restricted:true,suspensionReason:null
+    });
+    return {ok:true};
+  }
+  if(data.action==='clearStudentWarning'){
+    const studentUid=text(data.uid,128);
+    if(!/^[a-zA-Z0-9_-]{1,128}$/.test(studentUid))invalid('معرّف الحساب غير صالح.');
+    const roleRef=db.doc('roles/'+studentUid), roleData=(await roleRef.get()).data();
+    if(roleData?.role!=='student')throw new HttpsError('not-found','حساب الطالب غير موجود.');
+    await roleRef.update({warning:null,restricted:false,suspensionReason:null,active:true});
+    try{await auth.updateUser(studentUid,{disabled:false});}catch(error){if(error.code!=='auth/user-not-found')throw error;}
+    return {ok:true};
+  }
   if(data.action==='announcementGet'){
     const snap=await db.doc('siteConfig/announcement').get();
     const value=snap.data()||{};
