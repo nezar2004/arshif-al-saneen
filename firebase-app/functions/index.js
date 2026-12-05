@@ -343,6 +343,30 @@ exports.reminders=onCall({maxInstances:5},async request=>{
   }
 });
 exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async request=>{
+  if(data.action==='warningContact'){
+    const uid=request.auth?.uid;
+    if(!uid||!request.auth?.token?.email_verified)
+      throw new HttpsError('permission-denied','سجّل دخول الطالب بحساب مفعّل أولًا.');
+    const [roleSnap,profileSnap]=await db.getAll(db.doc('roles/'+uid),db.doc('students/'+uid));
+    const roleData=roleSnap.data(), profileData=profileSnap.data();
+    if(roleData?.role!=='student'||!profileSnap.exists)
+      throw new HttpsError('permission-denied','هذا الطلب متاح لحسابات الطلاب فقط.');
+    if(!roleData.warning)
+      throw new HttpsError('failed-precondition','لا يوجد تنبيه مفتوح على هذا الحساب.');
+    const fullName=text(data.fullName,120).replace(/\\s+/g,' ').trim();
+    const number=text(data.number,20).replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).trim();
+    if(!fullName||!/^\\d{4,20}$/.test(number))
+      invalid('اكتب الاسم الكامل والرقم الجامعي بشكل صحيح.');
+    if(String(profileData.number||'')!==number)
+      throw new HttpsError('invalid-argument','الرقم الجامعي لا يطابق هذا الحساب.');
+    await db.doc('roles/'+uid).update({'warning.contactRequestedAt':Timestamp.now()});
+    return queueItem('messages',{
+      title:'طلب رفع القيد',
+      body:'الاسم: '+fullName+'\\nالرقم الجامعي: '+number+'\\n\\nيرجى مراجعة التنبيه المرسل إلى هذا الحساب.',
+      author:uid,authorName:fullName,replyEmail:profileData.email,status:'new',kind:'warning',
+      warningType:roleData.warning.type
+    });
+  }
   const profile=await activeStudent(request);
   const data=request.data??{};
   if(data.action==='list'){
