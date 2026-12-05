@@ -144,7 +144,7 @@ function warningGate(warning){
     },report);
     gate.append(form);
   }else{
-    gate.append(node('p','سيبقى الوصول إلى المكتبة مقيّدًا حتى تراجع الإدارة هذا التنبيه.',{class:'muted'}));
+    gate.append(node('p','بعد الضغط على «قرأت التنبيه» سيتم رفع القيد وفتح المكتبة مباشرة.',{class:'muted'}));
     const acknowledge=node('button','قرأت التنبيه',{class:'primary',type:'button'});
     acknowledge.onclick=async()=>{
       acknowledge.disabled=true;report('');
@@ -154,31 +154,7 @@ function warningGate(warning){
     actions.append(acknowledge);
   }
 
-  const contactButton=node('button','تواصل مع الإدارة',{type:'button','aria-expanded':'false','aria-controls':'warning-contact'});
-  const contactPanel=node('div','',{class:'student-warning-contact',id:'warning-contact',hidden:''});
-  contactPanel.append(
-    node('strong','طلب مراجعة القيد'),
-    node('p','اكتب اسمك الكامل ورقمك الجامعي حتى يصل الطلب للإدارة ويتم التحقق من الحساب ورفع القيد عند اكتمال المراجعة.',{class:'muted'})
-  );
-  const contactForm=node('form');
-  field(contactForm,'الاسم الكامل','fullName',{autocomplete:'name',maxlength:120,minlength:5});
-  field(contactForm,'الرقم الجامعي','number',{inputmode:'numeric',autocomplete:'username',dir:'ltr',maxlength:20,pattern:'[0-9٠-٩۰-۹]{4,20}'});
-  contactPanel.append(contactForm);
-  const contactReport=message(contactPanel);
-  submit(contactForm,'إرسال طلب رفع القيد',async data=>{
-    if(contactForm.dataset.sent==='true')return;
-    await warningCommunity({action:'warningContact',fullName:data.fullName,number:data.number});
-    contactForm.dataset.sent='true';
-    contactReport('تم إرسال طلبك للإدارة. اترك الصفحة كما هي إلى أن تتم مراجعة الطلب.');
-  },contactReport);
-  contactButton.onclick=()=>{
-    const open=contactPanel.hidden;
-    contactPanel.hidden=!open;
-    contactButton.setAttribute('aria-expanded',String(open));
-    if(open)contactForm.elements.fullName.focus();
-  };
-  actions.append(contactButton);
-  gate.append(actions,contactPanel);
+  gate.append(actions);\n
   return gate;
 }
 function explain(error){
