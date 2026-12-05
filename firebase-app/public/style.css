@@ -45,3 +45,16 @@
 .student-warning-contact strong{display:block;margin-bottom:4px;color:var(--ink)}
 .student-warning-contact form{margin-top:12px;max-width:620px;display:grid;gap:10px}
 .student-warning-contact .status{margin:0}
+
+/* Section colors: preserve readable text in both themes while keeping the section name visible. */
+.study-card[data-section]{--card-text:#fff;--card-muted:#f2eefe;--card-bg:#55406f;--card-border:#cbb8fa;background:var(--card-bg);color:var(--card-text);border-color:var(--card-border)}
+.study-card[data-section] .muted{color:var(--card-muted)}
+.study-card[data-section] .study-actions button:not(.primary){color:var(--card-text);border-color:color-mix(in srgb,var(--card-text) 48%,transparent);background:transparent}
+.study-card[data-section] .study-actions button:not(.primary):hover{background:color-mix(in srgb,var(--card-text) 14%,transparent)}
+.study-card[data-section] .primary{background:#fff;color:var(--card-bg);border-color:#fff}
+.study-card[data-section='BIT']{--card-bg:#13795b;--card-border:#6fd4ac;--card-muted:#e6fff4}
+.study-card[data-section='CS']{--card-bg:#2166c7;--card-border:#8cbcff;--card-muted:#eaf3ff}
+.study-card[data-section='CIS']{--card-bg:#7040b5;--card-border:#cdb5ff;--card-muted:#f1eaff}
+.study-card[data-section='CYS']{--card-bg:#111014;--card-border:#77727f;--card-muted:#eeeaf3}
+.study-card[data-section='DA']{--card-bg:#b33b32;--card-border:#ff9a91;--card-muted:#fff0ed}
+.study-card[data-section='LAB']{--card-bg:#b45309;--card-border:#ffc06b;--card-muted:#fff4df}
