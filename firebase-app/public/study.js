@@ -118,7 +118,9 @@ export async function studyWorkspace({main,user,db,materials,favoriteSubjects,li
     }
     for(const exam of filtered){
       const favorite=isFavorite(exam);
-      const card=node('article','',{class:'subject-card study-card'});
+      const sectionName=sections.get(exam.subject)||'';
+      const sectionKey=sectionName.split(' ')[0].toUpperCase();
+      const card=node('article','',{class:'subject-card study-card','data-section':sectionKey});
       card.append(node('p',names.get(exam.subject),{class:'muted'}),node('h3',exam.title),
         node('p',[exam.year,terms[exam.term],kinds[exam.kind],exam.count+' صورة',...(mode==='popular'?[exam.views+' طالب شاهد الامتحان']:[])].filter(Boolean).join(' · '),{class:'muted'}));
       const controls=node('div','',{class:'study-actions'});
