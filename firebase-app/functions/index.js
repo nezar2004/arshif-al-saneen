@@ -25,6 +25,17 @@ const subjectSection=subject=>{
   return courseSections[prefix]||'';
 };
 const validPassword=value=>typeof value==='string'&&value.length>=8&&value.length<=128&&/[A-Z]/.test(value)&&/\p{Nd}/u.test(value)&&/[^\p{L}\p{N}\s]/u.test(value);
+const validFullName=value=>{
+  if(typeof value!=='string')return false;
+  const name=value.trim().replace(/\s+/g,' ');
+  if(name.length<5||name.length>120||!/^[\p{L}]+(?:[ '\u2019-][\p{L}]+){1,5}$/u.test(name))return false;
+  const words=name.split(/[ '\u2019-]+/);
+  if(words.length<2||words.length>6||words.some(word=>word.length<2))return false;
+  if(/(.)\1{2,}/iu.test(name))return false;
+  const compact=name.replace(/[ '\u2019-]/g,'').toLowerCase();
+  if(/(?:abcd|bcde|cdef|defg|efgh|qwer|wert|erty|rtyu|tyui|yuio|uiop|asdf|sdfg|dfgh|fghj|ghjk|hjkl|zxcv|xcvb|cvbn|vbnm)/i.test(compact))return false;
+  return true;
+};
 async function throttle(request,action,number) {
   const slot=Math.floor(Date.now()/600000);
   const keys=[['ip:'+request.rawRequest.ip,action==='register'?15:75],['number:'+number,10]];
