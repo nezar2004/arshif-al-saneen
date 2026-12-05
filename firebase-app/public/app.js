@@ -120,6 +120,39 @@ async function studentAnnouncement(){
     return announcementBar(value);
   }catch{return announcementBar(defaultAnnouncement);}
 }
+function warningGate(warning){
+  const gate=node('section','',{class:'student-warning-gate',role:'alert'});
+  const labels={name:'تصحيح الاسم',photos:'تنبيه بخصوص الصور',custom:'تنبيه من الإدارة'};
+  gate.append(
+    node('span','تنبيه مطلوب',{class:'warning-kicker'}),
+    node('h2',labels[warning.type]||labels.custom),
+    node('p',warning.message||'يرجى مراجعة التنبيه وإكمال المطلوب.')
+  );
+  if(warning.deadlineAt){
+    const date=new Intl.DateTimeFormat('ar-JO',{dateStyle:'medium'}).format(new Date(warning.deadlineAt));
+    gate.append(node('p','المهلة حتى '+date+'. إذا لم يكتمل المطلوب سيتوقف الحساب تلقائيًا.',{class:'warning-deadline'}));
+  }
+  const report=message(gate);
+  if(warning.type==='name'){
+    const form=node('form');
+    field(form,'الاسم الكامل الصحيح','fullName',{autocomplete:'name',maxlength:120,minlength:5});
+    submit(form,'حفظ الاسم وفتح الحساب',async({fullName})=>{
+      const result=await account({action:'resolveNameWarning',fullName});
+      if(result?.status==='clear')location.reload();
+    },report);
+    gate.append(form);
+  }else{
+    gate.append(node('p','سيبقى الوصول إلى المكتبة مقيّدًا حتى تراجع الإدارة هذا التنبيه.',{class:'muted'}));
+    const acknowledge=node('button','قرأت التنبيه',{class:'primary',type:'button'});
+    acknowledge.onclick=async()=>{
+      acknowledge.disabled=true;report('');
+      try{await account({action:'acknowledgeWarning'});report('تم تسجيل إقرارك. انتظر مراجعة الإدارة.');}
+      catch(error){report(explain(error),true);acknowledge.disabled=false;}
+    };
+    gate.append(acknowledge);
+  }
+  return gate;
+}
 function explain(error){
   if(error?.code?.startsWith('functions/')&&!['functions/internal','functions/unknown','functions/unavailable'].includes(error.code)) return error.message;
   if(error?.code==='auth/too-many-requests')return 'محاولات كثيرة. جرّب بعد قليل.';
@@ -300,6 +333,16 @@ async function dashboard(staff){
       await adminWorkspace({main,role:role.role,user,db,auth,storage,
         manage:async data=>(await httpsCallable(functions,'management')(data)).data,
         community:async data=>(await httpsCallable(functions,'community')(data)).data,node,field,message,submit});
+      return;
+    }
+    const warning=await account({action:'warningStatus'});
+    if(warning?.status==='suspended'){
+      await signOut(auth);
+      report(warning.message||'تم إيقاف الحساب مؤقتًا. تواصل مع صاحب الموقع.',true);
+      return;
+    }
+    if(warning?.status==='pending'){
+      main.append(warningGate(warning));
       return;
     }
     const profile=(await getDoc(doc(db,'students',user.uid))).data();
