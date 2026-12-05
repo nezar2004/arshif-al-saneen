@@ -69,7 +69,6 @@ function deliveryNotice(title,text){
   return notice;
 }
 const defaultAnnouncement='تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
-const gazaPrayer='اللهم احفظ أهلنا في غزة، وكن لهم عونًا ونصيرًا في هذا البرد والمطر، وآوِ من لا مأوى له، ودفّئهم وارحم ضعفهم وفرّج كربهم.';
 const announcementCacheKey='archive-announcement-text';
 function cachedAnnouncement(){
   try{return localStorage.getItem(announcementCacheKey)||defaultAnnouncement;}catch{return defaultAnnouncement;}
@@ -87,7 +86,7 @@ function announcementBar(text=defaultAnnouncement){
   const gap=()=>node('span','\u00a0\u00a0\u00a0',{class:'announcement-gap','aria-hidden':'true'});
   track.append(copy(),gap(),copy(true),gap());
   viewport.append(track);
-  stack.append(viewport,node('p',gazaPrayer,{class:'announcement-prayer','role':'note'}));
+  stack.append(viewport);
   bar.append(stack);return bar;
 }
 function deferAnnouncementUpdate(target){
