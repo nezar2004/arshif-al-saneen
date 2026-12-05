@@ -154,7 +154,8 @@ function warningGate(warning){
     actions.append(acknowledge);
   }
 
-  gate.append(actions);\n
+  gate.append(actions);
+
   return gate;
 }
 function explain(error){
