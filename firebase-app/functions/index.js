@@ -97,7 +97,7 @@ exports.accounts=onCall({maxInstances:5},async request=>{
   const email=text(data.email,254).toLowerCase(), fullName=text(data.fullName,120).replace(/\s+/g,' ');
   const birth=text(data.birth,10), date=Date.parse(birth+'T00:00:00Z');
   const choices=Array.isArray(data.subjects)?[...new Set(data.subjects)]:[];
-  if(fullName.length<2) invalid('تحقّق من الاسم الكامل.');
+  if(!validFullName(fullName)) invalid('اكتب اسمًا كاملًا صحيحًا من كلمتين على الأقل، باستخدام الأحرف فقط.');
   if(email!==number+'@ses.yu.edu.jo') invalid('الرقم في البريد لازم يطابق الرقم الجامعي المدخل، متبوعًا بـ @ses.yu.edu.jo.');
   if(!['female','male','undisclosed'].includes(data.gender)) invalid('اختر الجنس من القائمة.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(birth)||!Number.isFinite(date)||birth<'1900-01-01'||date>Date.now()||new Date(date).toISOString().slice(0,10)!==birth) invalid('أدخل تاريخ ميلاد صحيحًا.');
