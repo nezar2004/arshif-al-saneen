@@ -101,7 +101,11 @@ exports.accounts=onCall({maxInstances:5},async request=>{
       await roleRef.update({warning:null,restricted:false,suspensionReason:null});
       return {status:'clear'};
     }
-    if(data.action==='acknowledgeWarning')await roleRef.update({'warning.acknowledged':true});
+    if(data.action==='acknowledgeWarning'){
+      await roleRef.update({warning:null,restricted:false,suspensionReason:null,active:true});
+      try{await auth.updateUser(uid,{disabled:false});}catch(error){if(error.code!=='auth/user-not-found')throw error;}
+      return {status:'clear'};
+    }
     return {status:'pending',type:warning.type,message:warning.message,deadlineAt};
   }
   if(!key&&!process.env.FIREBASE_AUTH_EMULATOR_HOST) throw new HttpsError('failed-precondition','إعداد Firebase غير مكتمل.');
