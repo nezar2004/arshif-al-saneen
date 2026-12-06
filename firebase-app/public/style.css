@@ -59,7 +59,7 @@
 .study-card[data-section='DA']{--card-bg:#b33b32;--card-border:#ff9a91;--card-muted:#fff0ed}
 .study-card[data-section='LAB']{--card-bg:#b45309;--card-border:#ffc06b;--card-muted:#fff4df}
 
-.candidate-art img{position:relative;z-index:1;width:min(62%,250px);height:min(88%,300px);object-fit:cover;object-position:center;border-radius:22px;border:5px solid #fff;box-shadow:0 20px 38px #160d2f66}.candidate-message{position:relative;z-index:2;width:min(100%,360px);margin:0 auto 15px;padding:12px 15px;border:1px solid #e8d7ff66;border-radius:14px;background:#211b32cc;box-shadow:0 12px 28px #160d2f33;text-align:center}.candidate-message strong{display:block;color:#fff;font-size:1.15rem;line-height:1.35}.candidate-message span{display:block;margin-top:4px;color:#eee6ff;font-size:.92rem;line-height:1.7}@media(max-width:819px){.candidate-message{margin-top:14px}}
+.candidate-art img{position:relative;z-index:1;width:min(58%,230px);height:292px;object-fit:cover;object-position:center top;border-radius:18px;border:2px solid #e8c77a;padding:4px;background:#17151f;box-shadow:0 20px 38px #160d2f88,0 0 0 1px #f7e7bf33}.candidate-message{position:relative;z-index:2;width:min(100%,360px);margin:0 auto 15px;padding:12px 15px;border:1px solid #e8d7ff66;border-radius:14px;background:#211b32cc;box-shadow:0 12px 28px #160d2f33;text-align:center}.candidate-message strong{display:block;color:#fff;font-size:1.15rem;line-height:1.35}.candidate-message span{display:block;margin-top:4px;color:#eee6ff;font-size:.92rem;line-height:1.7}@media(max-width:819px){.candidate-message{margin-top:14px}}
 
 /* Keep the candidate cover visible on small screens. */
 @media(max-width:819px){
@@ -69,6 +69,6 @@
   .cover-copy{color:#e1d9ed;margin-top:0;text-align:center}
   .cover .art{position:relative;inset:auto;width:100%;height:250px;display:grid;place-items:center}
   .cover .art::before{content:'';position:absolute;width:min(78%,260px);aspect-ratio:1;border-radius:50%;border:1px solid #e8d7ff44;box-shadow:0 0 0 18px #e8d7ff12,0 0 0 38px #e8d7ff09}
-  .cover .candidate-art img{width:170px;height:220px;object-fit:cover;object-position:center;border-radius:20px;border:4px solid #fff;box-shadow:0 18px 32px #160d2f66}
+  .cover .candidate-art img{width:170px;height:226px;object-fit:cover;object-position:center top;border-radius:16px;border:2px solid #e8c77a;padding:3px;background:#17151f;box-shadow:0 18px 32px #160d2f88,0 0 0 1px #f7e7bf33}
   .cover .candidate-message{width:min(100%,360px);margin:0 auto}
 }
