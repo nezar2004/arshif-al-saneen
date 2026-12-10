@@ -478,19 +478,23 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
   }
   const profile=await activeStudent(request);
   if(data.action==='summaries'){
-    const sets=await Promise.all((profile.subjects??[]).map(async subject=>{
-      if(!(await db.doc('subjects/'+subject).get()).data()?.active)return [];
-      const rows=await db.collection('summaries').where('subject','==',subject).get();
-      return packed(rows).filter(row=>row.status==='published').map(({id,title,subject,createdAt})=>({id,title,subject,createdAt}));
-    }));
-    return {items:sets.flat().sort((a,b)=>b.createdAt-a.createdAt)};
+    const [summarySnap,subjectSnap]=await Promise.all([
+      db.collection('summaries').where('status','==','published').get(),
+      db.collection('subjects').where('active','==',true).get()
+    ]);
+    const subjectNames=new Map(subjectSnap.docs.map(doc=>[doc.id,doc.data().name||'']));
+    const items=packed(summarySnap)
+      .map(({id,title,subject,createdAt})=>({id,title,subject,subjectName:subjectNames.get(subject)||'',createdAt}))
+      .filter(item=>item.subjectName)
+      .sort((a,b)=>b.createdAt-a.createdAt);
+    return {items};
   }
   if(data.action==='summaryFile'){
     const id=text(data.id,80);
     if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id))invalid('الملخص غير صالح.');
     const row=(await db.doc('summaries/'+id).get()).data();
-    if(row?.status!=='published'||!profile.subjects?.includes(row.subject)||!(await db.doc('subjects/'+row.subject).get()).data()?.active)
-      throw new HttpsError('permission-denied','الملخص غير متاح لحسابك.');
+    if(row?.status!=='published'||!(await db.doc('subjects/'+row.subject).get()).data()?.active)
+      throw new HttpsError('permission-denied','الملخص غير متاح حاليًا.');
     const [bytes]=await bucket().file(row.path).download();
     return {content:bytes.toString('base64')};
   }
