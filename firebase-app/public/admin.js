@@ -16,6 +16,10 @@ const inferSection=name=>{
 };
 const subjectSection=subject=>String(subject?.section||'').trim()||inferSection(subject?.name);
 const size=10*1024*1024;
+const fingerprint=async file=>{
+  const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+};
 export async function adminWorkspace({main,role,user,db,auth,storage,manage,community,node,field,message,submit}){
   const owner=role==='owner';
   const report=message(main);
@@ -72,6 +76,11 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       if(!files.length||files.length>20||files.some(file=>!types[file.type]||file.size<1||file.size>size)){
         report('اختر من صورة إلى ٢٠ صورة بصيغة JPG أو PNG أو WebP، بحجم لا يتجاوز ١٠ ميغابايت لكل صورة.',true);return;
       }
+      progress.textContent='جارٍ فحص الصور المكررة…';
+      const hashes=await Promise.all(files.map(fingerprint));
+      if(new Set(hashes).size!==hashes.length){
+        report('توجد صورة مكررة داخل الدفعة نفسها. احذف النسخة المكررة ثم أعد المحاولة.',true);return;
+      }
       pending??={batch:crypto.randomUUID(),names:files.map(file=>crypto.randomUUID()+'.'+types[file.type]),done:0};
       input.disabled=true;
       try {
@@ -83,7 +92,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
           pending.done++;
         }
         const {images,...classification}=metadata;
-        await manage({action:'publish',...classification,batch:pending.batch,files:pending.names});
+        await manage({action:'publish',...classification,batch:pending.batch,files:pending.names,hashes});
         pending=undefined;form.reset();progress.textContent='';
         await show('upload','تم حفظ دفعة الصور.');
       } finally {input.disabled=false;}
