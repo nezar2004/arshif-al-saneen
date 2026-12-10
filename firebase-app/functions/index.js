@@ -193,34 +193,52 @@ exports.management=onCall({maxInstances:5},async request=>{
       files.some(name=>typeof name!=='string'||!/^([a-f0-9-]{36})\.(jpg|png|webp)$/.test(name))) invalid('أدخل عنوانًا واختر من صورة إلى ٢٠ صورة.');
     const ref=db.doc('examBatches/'+data.batch);
     const paths=files.map(name=>'exam-images/'+uid+'/'+data.batch+'/'+name);
-    await Promise.all(paths.map(async path=>{
-      const object=bucket().file(path);
-      let info;
-      try { [info]=await object.getMetadata(); }
-      catch(error){if(Number(error.code)===404)invalid('إحدى الصور لم يكتمل رفعها.');throw error;}
-      if(images[info.contentType]!==path.split('.').pop()||!Number.isSafeInteger(Number(info.size))||Number(info.size)<1||Number(info.size)>10485760) invalid('صيغة إحدى الصور أو حجمها غير صالح.');
-      const [head]=await object.download({start:0,end:11});
-      const hex=head.toString('hex');
-      const valid=info.contentType==='image/jpeg'?hex.startsWith('ffd8ff'):
-        info.contentType==='image/png'?hex.startsWith('89504e470d0a1a0a'):
-        hex.startsWith('52494646')&&hex.slice(16,24)==='57454250';
-      if(!valid)invalid('إحدى الصور لا تطابق الصيغة المختارة.');
-      if(info.metadata?.firebaseStorageDownloadTokens){
-        await object.setMetadata({metadata:{firebaseStorageDownloadTokens:null}});
+    const hashes=[];
+    try {
+      for(const path of paths){
+        const object=bucket().file(path);
+        let info;
+        try { [info]=await object.getMetadata(); }
+        catch(error){if(Number(error.code)===404)invalid('إحدى الصور لم يكتمل رفعها.');throw error;}
+        if(images[info.contentType]!==path.split('.').pop()||!Number.isSafeInteger(Number(info.size))||Number(info.size)<1||Number(info.size)>10485760) invalid('صيغة إحدى الصور أو حجمها غير صالح.');
+        const [bytes]=await object.download();
+        const hex=bytes.subarray(0,12).toString('hex');
+        const valid=info.contentType==='image/jpeg'?hex.startsWith('ffd8ff'):
+          info.contentType==='image/png'?hex.startsWith('89504e470d0a1a0a'):
+          hex.startsWith('52494646')&&hex.slice(16,24)==='57454250';
+        if(!valid)invalid('إحدى الصور لا تطابق الصيغة المختارة.');
+        hashes.push(createHash('sha256').update(bytes).digest('hex'));
+        if(info.metadata?.firebaseStorageDownloadTokens){
+          await object.setMetadata({metadata:{firebaseStorageDownloadTokens:null}});
+        }
       }
-    }));
-    await db.runTransaction(async tx=>{
-      const [subject,existing,yearRecord]=await tx.getAll(db.doc('subjects/'+data.subject),ref,...(year?[db.doc('years/'+year)]:[]));
-      if(existing.exists){
-        const old=existing.data();
-        if(old.uploader!==uid||JSON.stringify(old.files)!==JSON.stringify(paths))throw new HttpsError('already-exists','هذه الدفعة موجودة.');
-        return;
-      }
-      if(subject.data()?.active!==true||(year&&yearRecord.data()?.active!==true))invalid('اختر مادة مفعّلة وسنة مفعّلة إن حدّدتها.');
-      if(section&&subjectSection(subject.data())!==section)invalid('القسم لا يطابق المادة المختارة.');
-      tx.create(ref,{title,subject:data.subject,year,term,kind:data.kind,files:paths,uploader:uid,createdAt:Timestamp.now()});
-    });
-    return {ok:true};
+      if(new Set(hashes).size!==hashes.length)throw new HttpsError('already-exists','توجد صور مكررة داخل الدفعة نفسها. احذف النسخة المكررة ثم أعد المحاولة.');
+      const fingerprintRefs=hashes.map(hash=>db.doc('imageFingerprints/'+hash));
+      await db.runTransaction(async tx=>{
+        const reads=[db.doc('subjects/'+data.subject),ref];
+        if(year)reads.push(db.doc('years/'+year));
+        reads.push(...fingerprintRefs);
+        const snapshots=await tx.getAll(...reads);
+        const subject=snapshots[0], existing=snapshots[1];
+        const yearRecord=year?snapshots[2]:null;
+        const fingerprints=snapshots.slice(year?3:2);
+        if(existing.exists){
+          const old=existing.data();
+          if(old.uploader!==uid||JSON.stringify(old.files)!==JSON.stringify(paths))throw new HttpsError('already-exists','هذه الدفعة موجودة.');
+          fingerprintRefs.forEach((fingerprintRef,index)=>tx.set(fingerprintRef,{path:paths[index],batch:data.batch,createdAt:Timestamp.now()},{merge:true}));
+          return;
+        }
+        if(fingerprints.some(snapshot=>snapshot.exists))throw new HttpsError('already-exists','إحدى الصور مكررة مسبقًا في الأرشيف. احذفها ثم أعد رفع الدفعة.');
+        if(subject.data()?.active!==true||(year&&yearRecord.data()?.active!==true))invalid('اختر مادة مفعّلة وسنة مفعّلة إن حدّدتها.');
+        if(section&&subjectSection(subject.data())!==section)invalid('القسم لا يطابق المادة المختارة.');
+        tx.create(ref,{title,subject:data.subject,year,term,kind:data.kind,files:paths,imageHashes:hashes,uploader:uid,createdAt:Timestamp.now()});
+        fingerprintRefs.forEach((fingerprintRef,index)=>tx.create(fingerprintRef,{path:paths[index],batch:data.batch,createdAt:Timestamp.now()}));
+      });
+      return {ok:true};
+    } catch(error) {
+      await Promise.all(paths.map(path=>bucket().file(path).delete({ignoreNotFound:true}).catch(()=>{})));
+      throw error;
+    }
   }
   if(role!=='owner')throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع فقط.');
   if(data.action==='warnStudent'){
