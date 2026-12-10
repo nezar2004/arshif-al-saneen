@@ -159,6 +159,17 @@ async function staffRole(request) {
 exports.management=onCall({maxInstances:5},async request=>{
   const role=await staffRole(request);
   const data=request.data??{};
+  if(data.action==='directory'){
+    const [roles,students,subjects,years,examBatches]=await Promise.all([
+      db.collection('roles').get(),db.collection('students').get(),db.collection('subjects').get(),
+      db.collection('years').get(),db.collection('examBatches').get()
+    ]);
+    const pack=snap=>snap.docs.map(doc=>{
+      const value=doc.data(),createdAt=value.createdAt?.toMillis?.();
+      return {id:doc.id,...value,...(createdAt===undefined?{}:{createdAt})};
+    });
+    return {roles:pack(roles),students:pack(students),subjects:pack(subjects),years:pack(years),examBatches:pack(examBatches)};
+  }
   if(data.action==='uploadImage'){
     const uid=request.auth.uid;
     if(typeof data.batch!=='string'||!uuid.test(data.batch)||typeof data.name!=='string'||
@@ -241,6 +252,33 @@ exports.management=onCall({maxInstances:5},async request=>{
     }
   }
   if(!['owner','assistant'].includes(role))throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع أو المساعدين.');
+  if(data.action==='saveSubject'){
+    const name=text(data.name,120), section=text(data.section,160), id=text(data.id,80);
+    if(!name||!section)invalid('أدخل اسم المادة والقسم.');
+    if(id){
+      if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id))invalid('معرّف المادة غير صالح.');
+      await db.doc('subjects/'+id).update({name,section});
+    } else await db.collection('subjects').add({name,section,active:true});
+    return {ok:true};
+  }
+  if(data.action==='toggleSubject'){
+    const id=text(data.id,80);
+    if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||typeof data.active!=='boolean')invalid('بيانات المادة غير صالحة.');
+    await db.doc('subjects/'+id).update({active:data.active});
+    return {ok:true};
+  }
+  if(data.action==='saveYear'){
+    const year=text(data.year,4);
+    if(!/^20\d{2}$/.test(year))invalid('السنة غير صالحة.');
+    await db.doc('years/'+year).set({active:true},{merge:true});
+    return {ok:true};
+  }
+  if(data.action==='toggleYear'){
+    const year=text(data.year,4);
+    if(!/^20\d{2}$/.test(year)||typeof data.active!=='boolean')invalid('بيانات السنة غير صالحة.');
+    await db.doc('years/'+year).update({active:data.active});
+    return {ok:true};
+  }
   if(data.action==='warnStudent'){
     const studentUid=text(data.uid,128);
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(studentUid))invalid('معرّف الحساب غير صالح.');

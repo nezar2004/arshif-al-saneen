@@ -28,8 +28,9 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   main.append(nav);
   const section=node('div');
   main.append(section);
-  let stopWatchingAccounts=()=>{};
-  const list=async name=>(await getDocs(collection(db,name))).docs.map(item=>({id:item.id,...item.data()}));
+  let stopWatchingAccounts=()=>{},directoryData;
+  const loadDirectory=async()=>{directoryData??=await manage({action:'directory'});return directoryData;};
+  const list=async name=>(await loadDirectory())[name]||[];
   const button=(label,run)=>{
     const b=node('button',label,{type:'button'});
     b.onclick=async()=>{b.disabled=true;report('');try{await run();}catch(error){report(error.message,true);}finally{b.disabled=false;}};
@@ -101,7 +102,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     box.append(form,progress);
     const batches=fullAccess?collection(db,'examBatches'):query(collection(db,'examBatches'),where('uploader','==',user.uid));
     const history=card('الدفعات المسجلة');
-    const records=(await getDocs(batches)).docs.map(item=>item.data()).sort((a,b)=>b.createdAt.toMillis()-a.createdAt.toMillis());
+    const records=(await list('examBatches')).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
     if(!records.length)history.append(node('p','لا توجد دفعات بعد.'));
     for(const item of records)history.append(row([item.title,subjects.find(x=>x.id===item.subject)?.name,item.year,terms[item.term],kinds[item.kind],item.files.length+' صورة'].filter(Boolean).join(' · ')));
   }
@@ -121,8 +122,8 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
         const sectionName=sectionSelect.value;
         if(!sectionName){report('اختر القسم الذي تتبع له المادة.',true);return;}
         if(subjects.some(item=>item.name===name&&item.id!==selected?.id)){report('هذا الاسم موجود.',true);return;}
-        if(selected)await updateDoc(doc(db,'subjects',selected.id),{name,section:sectionName});
-        else await addDoc(collection(db,'subjects'),{name,active:true,section:sectionName});
+        if(selected)await manage({action:'saveSubject',id:selected.id,name,section:sectionName});
+        else await manage({action:'saveSubject',name,section:sectionName});
         await show('catalog','تم حفظ المادة.');
       }catch(error){report(error.message,true);}finally{save.disabled=false;}
     };
@@ -131,7 +132,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       subjectsBox.append(row([item.name,subjectSection(item),item.active?'':'مؤرشفة'].filter(Boolean).join(' · '),button('تعديل',async()=>{
         input.value=item.name;sectionSelect.value=subjectSection(item);selected=item;save.textContent='حفظ المادة';input.focus();
       }),button(item.active?'أرشفة':'تفعيل',async()=>{
-        await updateDoc(doc(db,'subjects',item.id),{active:!item.active});await show('catalog','تم تحديث حالة المادة.');
+        await manage({action:'toggleSubject',id:item.id,active:!item.active});await show('catalog','تم تحديث حالة المادة.');
       }),button('حذف المادة',async()=>{
         if(!window.confirm('هل تريد حذف مادة «'+item.name+'» نهائيًا؟'))return;
         await manage({action:'deleteSubject',subject:item.id});
@@ -142,17 +143,17 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     field(yearsForm,'السنة','year',{inputmode:'numeric',pattern:'20[0-9]{2}',placeholder:'2026'});
     submit(yearsForm,'إضافة سنة',async({year})=>{
       if(years.some(item=>item.id===year)){report('السنة موجودة بالفعل.',true);return;}
-      await setDoc(doc(db,'years',year),{active:true});await show('catalog','تم حفظ السنة.');
+      await manage({action:'saveYear',year});await show('catalog','تم حفظ السنة.');
     },report);
     yearsBox.append(yearsForm);
     for(const item of years.sort((a,b)=>b.id.localeCompare(a.id)))yearsBox.append(row(item.id+(item.active?'':' · مؤرشفة'),button(item.active?'أرشفة':'تفعيل',async()=>{
-      await updateDoc(doc(db,'years',item.id),{active:!item.active});await show('catalog','تم تحديث حالة السنة.');
+      await manage({action:'toggleYear',year:item.id,active:!item.active});await show('catalog','تم تحديث حالة السنة.');
     })));
   }
   async function accounts(assistants){
     const key=assistants?'assistants':'students';
     const box=card(assistants?'المساعدون':'الطلاب');
-    let roles=assistants?await list('roles'):null;
+    let roles=await list('roles');
     if(!box.isConnected)return;
     if(assistants){
       const form=node('form');
@@ -237,19 +238,11 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     }
     search.oninput=render;
     if(assistants){render();return;}
-    const read=snapshot=>snapshot.docs.map(item=>({id:item.id,...item.data()}));
-    const stopStudents=onSnapshot(collection(db,'students'),snapshot=>{
-      if(!box.isConnected)return;
-      records=read(snapshot);
-      total.textContent='عدد الطلاب المسجّلين: '+new Intl.NumberFormat('ar-JO').format(snapshot.size);
-      render();
-    },()=>{if(box.isConnected)total.textContent='تعذّر تحديث عدد الطلاب.';});
-    const stopRoles=onSnapshot(collection(db,'roles'),snapshot=>{
-      if(!box.isConnected)return;
-      roles=read(snapshot);
-      render();
-    },()=>{if(box.isConnected)report('تعذّر تحديث حالة الحسابات.',true);});
-    stopWatchingAccounts=()=>{stopStudents();stopRoles();};
+    const directory=await loadDirectory();
+    records=directory.students||[];
+    total.textContent='عدد الطلاب المسجّلين: '+new Intl.NumberFormat('ar-JO').format(records.length);
+    render();
+    stopWatchingAccounts=()=>{};
   }
   async function announcement(){
     const box=card('شريط الإعلانات'),form=node('form');
@@ -313,6 +306,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   async function show(key,notice=''){
     stopWatchingAccounts();
     stopWatchingAccounts=()=>{};
+    directoryData=undefined;
     nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===key)));
     section.replaceChildren();
     try{await pages[key][1]();if(notice)report(notice);}
