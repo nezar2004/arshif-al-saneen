@@ -22,6 +22,7 @@ const fingerprint=async file=>{
 };
 export async function adminWorkspace({main,role,user,db,auth,storage,manage,community,node,field,message,submit}){
   const owner=role==='owner';
+  const fullAccess=owner||role==='assistant';
   const report=message(main);
   const nav=node('nav','',{'aria-label':'أقسام الإدارة'});
   main.append(nav);
@@ -98,7 +99,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       } finally {input.disabled=false;}
     },report);
     box.append(form,progress);
-    const batches=owner?collection(db,'examBatches'):query(collection(db,'examBatches'),where('uploader','==',user.uid));
+    const batches=fullAccess?collection(db,'examBatches'):query(collection(db,'examBatches'),where('uploader','==',user.uid));
     const history=card('الدفعات المسجلة');
     const records=(await getDocs(batches)).docs.map(item=>item.data()).sort((a,b)=>b.createdAt.toMillis()-a.createdAt.toMillis());
     if(!records.length)history.append(node('p','لا توجد دفعات بعد.'));
@@ -192,7 +193,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
           await show(key,'تم رفع التقييد عن الحساب.');
         }));
         const itemRow=row(label+(record?.active?' · مفعّل':' · موقوف')+(record?.warning?' · عليه تنبيه':''),...controls);
-        if(!assistants&&owner){
+        if(!assistants&&fullAccess){
           const warningToggle=node('button','!',{
             type:'button',class:'warning-trigger',
             title:'إرسال تنبيه إلى '+(item.fullName||item.email||item.number),
@@ -308,7 +309,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     }
   }
   const pages={upload:['رفع الصور',upload]};
-  if(owner)Object.assign(pages,{catalog:['المواد والسنوات',catalog],students:['الطلاب',()=>accounts(false)],assistants:['المساعدون',()=>accounts(true)],announcement:['الإعلانات',announcement],review:['المراجعة والملخصات',review]});
+  if(fullAccess)Object.assign(pages,{catalog:['المواد والسنوات',catalog],students:['الطلاب',()=>accounts(false)],assistants:['المساعدون',()=>accounts(true)],announcement:['الإعلانات',announcement],review:['المراجعة والملخصات',review]});
   async function show(key,notice=''){
     stopWatchingAccounts();
     stopWatchingAccounts=()=>{};

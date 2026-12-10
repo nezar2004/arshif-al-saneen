@@ -240,7 +240,7 @@ exports.management=onCall({maxInstances:5},async request=>{
       throw error;
     }
   }
-  if(role!=='owner')throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع فقط.');
+  if(!['owner','assistant'].includes(role))throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع أو المساعدين.');
   if(data.action==='warnStudent'){
     const studentUid=text(data.uid,128);
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(studentUid))invalid('معرّف الحساب غير صالح.');
@@ -435,7 +435,7 @@ async function queueItem(collection,data){
 exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
   const data=request.data??{}, uid=request.auth?.uid;
   if(['inbox','resolve','summaryUpload','summaryReview'].includes(data.action)){
-    if(await staffRole(request)!=='owner')throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع.');
+    if(!['owner','assistant'].includes(await staffRole(request)))throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع أو المساعدين.');
     if(data.action==='inbox'){
       const [items,totals]=await Promise.all([
         Promise.all(queueKinds.map(k=>db.collection(k).orderBy('createdAt','desc').limit(100).get())),
