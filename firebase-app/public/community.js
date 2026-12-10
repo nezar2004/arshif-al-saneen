@@ -149,7 +149,7 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       const {items}=await community({action:'summaries'});
       if(activePanel!=='summaries'||!content.isConnected)return;
       content.replaceChildren();
-      if(!items.length)content.append(node('p','لا توجد ملخصات منشورة لموادك.',{class:'muted'}));
+      if(!items.length)content.append(node('p','لا توجد ملخصات منشورة حاليًا.',{class:'muted'}));
       for(const item of items){
         const line=node('div','',{class:'admin-row'});
         const download=c.button('تحميل PDF',async()=>{
@@ -162,7 +162,7 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
           }catch(error){line.append(node('p',error.message,{class:'status','data-error':'true'}));}
           finally{download.disabled=false;}
         });
-        line.append(node('span',item.title+(names.has(item.subject)?' · '+names.get(item.subject):'')),download);content.append(line);
+        line.append(node('span',item.title+(item.subjectName?' · '+item.subjectName:(names.has(item.subject)?' · '+names.get(item.subject):''))),download);content.append(line);
       }
     }catch{content.textContent='تعذّر تحميل الملخصات.';}
   });
