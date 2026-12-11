@@ -9,6 +9,51 @@ const officialPlans={
   CYS:{label:'CYS — الأمن السيبراني',year:'2025',url:'https://it.yu.edu.jo/images/2026website/Bac_plan2025/ITCS-CYS-Study_Plan_2025.pdf'},
   CSE:{label:'CSE — مسار CSE',year:'2025',url:'https://it.yu.edu.jo/'},
 };
+const course=(code,name,prereq='')=>({code,name,prereq});
+const treePlans={
+  DA:{columns:[
+    ['المتطلبات السابقة',[course('STAT 111','مبادئ الإحصاء'),course('MATH 101','تفاضل وتكامل (1)'),course('MATH 241','جبر خطي'),course('CS 142','هياكل متقطعة'),course('CIS 120','مقدمة في نظم المعلومات والبرمجة')]],
+    ['الأساسيات',[course('DA 201','أساسيات علم البيانات'),course('DA 201L','مختبر برمجة علم البيانات','DA 201'),course('DA 202','أساسيات الذكاء الاصطناعي','CS 210'),course('DA 220','نظم الحوسبة لعلم البيانات والذكاء الاصطناعي'),course('CIS 260','نظم قواعد البيانات'),course('DA 332','هندسة البيانات وتحليلاتها','DA 201 و CIS 260')]],
+    ['مواد التخصص الإجباري',[course('DA 340','تمثيل واستدلال المعرفة','DA 202'),course('DA 350','التعلم الآلي والشبكات العصبونية','DA 202'),course('DA 350L','مختبر التعلم الآلي','DA 350'),course('DA 360','تمييز الأنماط','DA 350'),course('DA 370','تنقيب البيانات ومستودعاتها','DA 350'),course('DA 380','نمذجة البيانات ومحاكاتها','CIS 260 و STAT 111'),course('DA 450','التعلم العميق','DA 350')]],
+    ['اختياري وتخرج',[course('DA 460','البيانات الضخمة والمرئية','DA 332'),course('DA 470','معالجة اللغات الطبيعية وتنقيب النصوص','DA 370'),course('DA 480','الروبوتات المتنقلة الذكية','DA 350'),course('DA 482','مسائل وخوارزميات التحسين','MATH 241 و STAT 111'),course('DA 483','تحليل بيانات الوسائط والشبكات الاجتماعية','DA 370'),course('DA 492','موضوعات خاصة','DA 201 و DA 202'),course('DA 498','تدريب عملي'),course('DA 499','مشروع تخرج')]]
+  ]},
+  DRG:{columns:[
+    ['المتطلبات السابقة',[course('MATH 101','تفاضل وتكامل (1)'),course('CS 111','البرمجة بلغة مختارة'),course('CS 130','أساسيات نظم التشغيل','CS 111'),course('CS 142','هياكل متقطعة','MATH 101'),course('CIS 120','مقدمة في نظم المعلومات والبرمجة')]],
+    ['الأساسيات',[course('CS 210','البرمجة الكينونية','CS 111'),course('CS 210L','مختبر البرمجة الكينونية','CS 210'),course('CS 253','تراكيب البيانات والخوارزميات','CS 210'),course('CIS 214','البرمجة المرئية','CIS 120 و CS 210'),course('DRG 201','رياضيات وفيزياء الألعاب','MATH 101'),course('DRG 202','النمذجة والتحريك ثنائية الأبعاد','DRG 201'),course('DRG 210','مقدمة في تطوير الألعاب','CS 210')]],
+    ['مواد التخصص الإجباري',[course('DRG 302','النمذجة والتحريك ثلاثية الأبعاد','DRG 202'),course('DRG 310','تطوير الألعاب المتقدم','DRG 210'),course('DRG 350','تصميم وتطوير الواقع الرقمي','DRG 302'),course('DRG 352','تطبيقات الواقع الرقمي','DRG 350'),course('DRG 360','تصميم الصوتيات والمؤثرات للألعاب','DRG 202'),course('DRG 410','تصميم واجهة المستخدم وتجربة المستخدم','DRG 310'),course('DRG 420','الذكاء الاصطناعي للألعاب','DRG 310')]],
+    ['اختياري وتخرج',[course('DRG 330','تسويق الألعاب وكسب المال','DRG 310'),course('DRG 380','تحليل بيانات الألعاب','DRG 310'),course('DRG 430','القصة المصورة للواقع الرقمي','DRG 350'),course('DRG 440','تحسين الألعاب وضبط الأداء','DRG 350'),course('DRG 450','الأنظمة اللمسية للواقع الرقمي','DRG 350'),course('DRG 460','ميكانيكا اللعبة ونمطها','DRG 310'),course('DRG 492','موضوعات خاصة في تطوير الألعاب'),course('DRG 498','تدريب عملي'),course('DRG 499A','مشروع تخرج (1)'),course('DRG 499B','مشروع تخرج (2)','DRG 499A')]]
+  ]},
+  BIT:{columns:[
+    ['المتطلبات السابقة',[course('STAT 111','مبادئ الإحصاء'),course('MATH 101','تفاضل وتكامل (1)'),course('CS 142','هياكل متقطعة'),course('CYS 230','مبادئ الأمن السيبراني')]],
+    ['الأساسيات',[course('BIT 201','نظم المعلومات الإدارية'),course('BIT 221','التجارة الإلكترونية'),course('BIT 250','إدارة الأعمال'),course('BIT 332','إدارة الموارد'),course('BIT 370','تطبيقات الأعمال'),course('BIT 381','تطوير تطبيقات الإنترنت')]],
+    ['مواد التخصص الإجباري',[course('BIT 364','إدارة المشاريع'),course('BIT 370L','مختبر نظم تخطيط الموارد'),course('BIT 385','تمثيل مرئي للبيانات'),course('BIT 461','إدارة وضبط الأداء'),course('BIT 481','تطبيقات الذكاء الاصطناعي للأعمال'),course('BIT 483','ذكاء الأعمال')]],
+    ['اختياري وتخرج',[course('BIT 484','تطبيقات الذكاء الاصطناعي في الأعمال'),course('BIT 490','موضوعات خاصة'),course('BIT 497','شهادة تدريبية'),course('BIT 498','تدريب عملي'),course('BIT 499','مشروع تخرج')]]
+  ]},
+  CS:{columns:[
+    ['المتطلبات السابقة',[course('STAT 111','مبادئ الإحصاء'),course('MATH 101','تفاضل وتكامل (1)'),course('MATH 102','تفاضل وتكامل (2)'),course('CS 142','هياكل متقطعة')]],
+    ['الأساسيات',[course('CS 111','البرمجة بلغة مختارة'),course('CS 111L','مختبر البرمجة'),course('CS 130','أساسيات نظم التشغيل'),course('CS 210','البرمجة الكينونية','CS 111'),course('CS 220','تصميم منطق الحاسوب'),course('CS 253','تراكيب البيانات والخوارزميات','CS 210'),course('CS 332','تراسل البيانات والشبكات')]],
+    ['مواد التخصص الإجباري',[course('CS 310','برمجة متقدمة','CS 210'),course('CS 342','النظرية الحاسوبية','CS 142'),course('CS 355','حل المسائل','CS 253'),course('CS 376','الذكاء الاصطناعي','CS 253'),course('CS 411','برمجة تطبيقات الهواتف الذكية','CS 310'),course('CS 432','معمارية الحاسوب','CS 253')]],
+    ['اختياري وتخرج',[course('CS 360','الشبكات اللاسلكية'),course('CS 380','الرسم بالحاسوب'),course('CS 433','معمارية وتطبيقات خدمات الإنترنت'),course('CS 440','اختبار البرمجيات'),course('CS 470','النظم الخبيرة'),course('CS 480','معالجة الصور'),course('CS 492','موضوعات خاصة'),course('CS 498','تدريب عملي'),course('CS 499A','مشروع تخرج (1)'),course('CS 499B','مشروع تخرج (2)')]]
+  ]},
+  CIS:{columns:[
+    ['المتطلبات السابقة',[course('STAT 111','مبادئ الإحصاء'),course('MATH 101','تفاضل وتكامل (1)'),course('CS 142','هياكل متقطعة'),course('CYS 230','مبادئ الأمن السيبراني')]],
+    ['الأساسيات',[course('CIS 111','البرمجة بلغة مختارة'),course('CIS 120','مقدمة في نظم المعلومات والبرمجة'),course('CIS 210','البرمجة الكينونية'),course('CIS 214','البرمجة المرئية','CIS 120 و CS 210'),course('CIS 253','تراكيب البيانات'),course('CIS 260','نظم قواعد البيانات'),course('CIS 332','تراسل البيانات والشبكات')]],
+    ['مواد التخصص الإجباري',[course('CIS 340','تحليل وتصميم النظم'),course('CIS 350','تطبيقات نظم المعلومات'),course('CIS 360','تطوير نظم قواعد البيانات'),course('CIS 367','مستودعات البيانات'),course('CIS 382','الحوسبة السحابية','CIS 260'),course('CIS 440','اختبار البرمجيات'),course('CIS 468','إدارة البيانات الضخمة','CIS 260')]],
+    ['اختياري وتخرج',[course('CIS 450','التنقيب عن البيانات','CS 253'),course('CIS 464','استرجاع المعلومات'),course('CIS 470','النظم الذكية'),course('CIS 480','معالجة الصور'),course('CIS 492','موضوعات خاصة'),course('CIS 498','تدريب عملي'),course('CIS 499','مشروع تخرج')]]
+  ]},
+  CYS:{columns:[
+    ['المتطلبات السابقة',[course('STAT 111','مبادئ الإحصاء'),course('MATH 101','تفاضل وتكامل (1)'),course('CS 142','هياكل متقطعة'),course('CS 111','البرمجة بلغة مختارة')]],
+    ['الأساسيات',[course('CYS 210','البرمجة الكينونية'),course('CYS 220','شبكات الحاسوب'),course('CYS 230','مبادئ الأمن السيبراني'),course('CYS 240','مدخل إلى الأمن السيبراني'),course('CYS 253','تراكيب البيانات'),course('CYS 260','نظم قواعد البيانات')]],
+    ['مواد التخصص الإجباري',[course('CYS 310','برمجة الويب الآمن'),course('CYS 330','الاختراق الأخلاقي'),course('CYS 331','سرية وخصوصية البيانات'),course('CYS 340','أمن الشبكات'),course('CYS 360','تحقيقات الأدلة الرقمية'),course('CYS 370','إدارة المخاطر والموازنات'),course('CYS 380','التدقيق في الأمن السيبراني')]],
+    ['اختياري وتخرج',[course('CYS 410','أمن التطبيقات'),course('CYS 430','أمن الحوسبة السحابية'),course('CYS 440','علم التشفير'),course('CYS 460','الاستجابة للحوادث'),course('CYS 480','مختبر أمن المعلومات'),course('CYS 498','تدريب عملي'),course('CYS 499','مشروع تخرج')]]
+  ]},
+  CSE:{columns:[
+    ['المتطلبات السابقة',[course('STAT 111','مبادئ الإحصاء'),course('MATH 101','تفاضل وتكامل (1)'),course('CS 142','هياكل متقطعة'),course('CYS 230','مبادئ الأمن السيبراني')]],
+    ['الأساسيات',[course('CSE 210','البرمجة الكينونية'),course('CSE 220','شبكات الحاسوب'),course('CSE 230','مبادئ الأمن السيبراني'),course('CSE 240','مدخل إلى الأمن السيبراني'),course('CSE 253','تراكيب البيانات'),course('CSE 260','نظم قواعد البيانات')]],
+    ['مواد التخصص الإجباري',[course('CSE 310','برمجة الويب الآمن'),course('CSE 315','لغة الآلة'),course('CSE 330','الاختراق الأخلاقي'),course('CSE 340','أمن الشبكات'),course('CSE 350','تطبيقات الأمن السيبراني'),course('CSE 360','تحقيقات الأدلة الرقمية'),course('CSE 370','إدارة أمن المعلومات')]],
+    ['اختياري وتخرج',[course('CSE 380','التدقيق في الأمن السيبراني'),course('CSE 430','أمن الحوسبة السحابية'),course('CSE 433','الاستجابة للحوادث'),course('CSE 440','علم التشفير'),course('CSE 460','تحليل البرمجيات الخبيثة'),course('CSE 480','مختبر أمن المعلومات'),course('CSE 498','تدريب عملي'),course('CSE 499','مشروع تخرج')]]
+  ]}
+};
 const formatDate=value=>new Intl.DateTimeFormat('ar-JO',{dateStyle:'medium',timeStyle:'short'}).format(value);
 const decode=base64=>Uint8Array.from(atob(base64),x=>x.charCodeAt(0));
 export async function encodeFile(file){
@@ -236,21 +281,54 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
     const box=node('div','',{class:'official-plan'});
     const options=Object.entries(officialPlans).map(([key,plan])=>[key,plan.label]);
     const select=c.select(box,'اختر التخصص','plan',options);
-    const heading=node('h4'),note=node('p','الخطة المعروضة هنا هي ملف الخطة الرسمي من كلية تكنولوجيا المعلومات وعلوم الحاسوب. أزلت القائمة المختصرة السابقة لأنها كانت تخلط رموزًا ولا تمثل ترتيب المتطلبات الحقيقي.',{class:'muted'});
+    const heading=node('h4'),note=node('p','اضغط على أي مادة أنجزتها لتحديدها. ستتحول إلى اللون الأخضر وتبقى محفوظة لحسابك. الأسهم بين الأعمدة توضّح انتقالك من المتطلبات إلى التخصص ثم التخرج.',{class:'muted'});
     const actions=node('div','',{class:'study-actions'});
     const open=node('a','فتح الخطة الرسمية في صفحة جديدة',{target:'_blank',rel:'noopener'});
-    const frame=node('iframe','',{class:'plan-frame',loading:'lazy',title:'الخطة الدراسية الرسمية'});
-    const fallback=node('p','إذا لم يظهر الملف داخل الصفحة، استخدم زر «فتح الخطة الرسمية».',{class:'muted'});
+    const progress=node('p','',{class:'plan-progress','aria-live':'polite'});
+    const tree=node('div','',{class:'tree-curriculum'});
+    const status=node('p','',{class:'status','role':'status','aria-live':'polite'});
     actions.append(open);
-    box.append(select,heading,note,actions,frame,fallback);
-    const show=()=>{
+    box.append(select,heading,note,actions,progress,tree,status);
+    let request=0;
+    const show=async()=>{
+      const sequence=++request;
       const plan=officialPlans[select.value];
+      const map=treePlans[select.value]||treePlans.DA;
       heading.textContent=plan.label+' · الخطة الرسمية '+plan.year;
       open.href=plan.url;
-      frame.src=plan.url;
-      frame.title=plan.label;
+      status.textContent='';status.dataset.error='false';
+      tree.replaceChildren(node('p','جارٍ تحميل المواد المحفوظة…',{class:'muted'}));
+      let data;
+      try{data=await plannerRequest();}catch{data={plan:null};}
+      if(sequence!==request)return;
+      const saved=data.plan?.major===select.value?new Set(data.plan.completed||[]):new Set();
+      const all=map.columns.flatMap(([,items])=>items);
+      const refreshProgress=()=>{progress.textContent='المواد المنجزة: '+saved.size+' من '+all.length;};
+      tree.replaceChildren();
+      map.columns.forEach(([title,items])=>{
+        const column=node('section','',{class:'tree-stage'});
+        column.append(node('h4',title));
+        items.forEach(item=>{
+          const done=saved.has(item.code);
+          const button=node('button','',{type:'button',class:'plan-node','data-done':String(done),'aria-pressed':String(done),title:item.prereq?'المتطلب السابق: '+item.prereq:'تحديد المادة كمُنجزة'});
+          button.append(node('strong',item.code),node('span',item.name));
+          if(item.prereq)button.append(node('small','المتطلب: '+item.prereq));
+          button.onclick=async()=>{
+            if(button.disabled)return;
+            if(saved.has(item.code))saved.delete(item.code);else saved.add(item.code);
+            button.dataset.done=String(saved.has(item.code));button.setAttribute('aria-pressed',String(saved.has(item.code)));refreshProgress();
+            button.disabled=true;status.textContent='جارٍ حفظ التحديد…';
+            try{await plannerSave({op:'savePlan',major:select.value,completed:[...saved]});status.textContent='تم حفظ المواد المنجزة.';}
+            catch{status.dataset.error='true';status.textContent='تعذّر حفظ التحديد.';}
+            finally{button.disabled=false;}
+          };
+          column.append(button);
+        });
+        tree.append(column);
+      });
+      refreshProgress();
     };
-    select.onchange=show;show();pane.append(box);
+    select.onchange=()=>{plannerCache=null;show();};show();pane.append(box);
   });
   tab('faculty','دليل المدرسين',()=>{
     clearPlannerTimer();const list=node('div','',{class:'grid'});faculty.forEach(person=>{

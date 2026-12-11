@@ -541,8 +541,8 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
       return snap.docs.map(doc=>({id:doc.id,...doc.data(),createdAt:doc.data().createdAt?.toMillis?.()??0}));
     };
     if(op==='list'){
-      const [exams,schedules,grades,baseSnap]=await Promise.all([rows('plannerExams'),rows('schedules'),rows('grades'),base.collection('plannerMeta').doc('gpa').get()]);
-      return {exams,schedules,grades,base:baseSnap.exists?baseSnap.data():null};
+      const [exams,schedules,grades,baseSnap,planSnap]=await Promise.all([rows('plannerExams'),rows('schedules'),rows('grades'),base.collection('plannerMeta').doc('gpa').get(),base.collection('plannerMeta').doc('plan').get()]);
+      return {exams,schedules,grades,base:baseSnap.exists?baseSnap.data():null,plan:planSnap.exists?planSnap.data():null};
     }
     if(op==='saveExam'){
       const title=clean(data.title,120), subject=clean(data.subject,120), kind=clean(data.kind,40), location=clean(data.location,240), link=clean(data.link,300);
@@ -573,6 +573,12 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
       const gpa=Number(data.gpa), hours=Number(data.hours);
       if(!Number.isFinite(gpa)||gpa<0||gpa>100||!Number.isInteger(hours)||hours<0||hours>500)invalid('أدخل المعدل التراكمي السابق من 0 إلى 100 وعدد الساعات السابقة.');
       await base.collection('plannerMeta').doc('gpa').set({gpa,hours,updatedAt:Timestamp.now()},{merge:true});
+      return {ok:true};
+    }
+    if(op==='savePlan'){
+      const major=clean(data.major,10), completed=Array.isArray(data.completed)?data.completed.map(value=>clean(value,30)).filter(Boolean).slice(0,500):[];
+      if(!/^(DA|DRG|BIT|CS|CIS|CYS|CSE)$/.test(major))invalid('التخصص غير صالح.');
+      await base.collection('plannerMeta').doc('plan').set({major,completed,updatedAt:Timestamp.now()},{merge:true});
       return {ok:true};
     }
     invalid('عملية الأدوات غير صالحة.');
