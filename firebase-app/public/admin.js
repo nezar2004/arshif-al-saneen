@@ -276,30 +276,32 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       subject.append(node('option','اختر مادة',{value:''}));
       activeSubjects.forEach(entry=>subject.append(node('option',entry.name,{value:entry.id})));
       subjectWrap.append(subject);
-      const titleWrap=node('label','عنوان الملخص'),title=node('input','',{required:'',name:'packageItemTitle',maxlength:'140',placeholder:'مثال: المحاضرة الأولى'});
+      const titleWrap=node('label','عنوان الملخص (اختياري عند اختيار عدة ملفات)'),title=node('input','',{name:'packageItemTitle',maxlength:'140',placeholder:'مثال: المحاضرة الأولى'});
       titleWrap.append(title);
-      const fileWrap=node('label','ملف PDF'),file=node('input','',{required:'',name:'packageFile',type:'file',accept:'application/pdf,.pdf'});
+      const fileWrap=node('label','ملفات PDF'),file=node('input','',{required:'',name:'packageFile',type:'file',multiple:'',accept:'application/pdf,.pdf'});
       fileWrap.append(file);
       const remove=node('button','حذف',{type:'button',class:'summary-remove-row'});
       remove.onclick=()=>{if(packageRows.children.length>1)item.remove();};
       item.append(subjectWrap,titleWrap,fileWrap,remove);packageRows.append(item);
     };
     addRow.onclick=makeRow;makeRow();
-    form.append(packageRows,addRow,node('p','يمكنك جمع ملخصات عدة مواد في باكدج واحد، وسيبقى لكل مادة قسم مستقل.',{class:'muted'}));
+    form.append(packageRows,addRow,node('p','يمكنك جمع مواد متعددة في باكدج واحد، واختيار أكثر من ملف PDF لكل مادة. عند اختيار عدة ملفات يُستخدم اسم كل ملف كعنوان تلقائي.',{class:'muted'}));
     submit(form,'حفظ الباكدج كمسودات',async data=>{
       const packageTitle=String(data.packageTitle||'').trim(),items=Array.from(packageRows.children).map(item=>({
         subject:item.querySelector('[name=packageSubject]').value,
         title:item.querySelector('[name=packageItemTitle]').value.trim(),
-        file:item.querySelector('[name=packageFile]').files?.[0]
+        files:Array.from(item.querySelector('[name=packageFile]').files||[])
       }));
       if(!packageTitle)throw new Error('اكتب اسم الباكدج.');
       if(!items.length)throw new Error('أضف مادة واحدة على الأقل.');
-      if(items.length>20)throw new Error('يمكن أن يحتوي الباكدج على ٢٠ ملفًا كحد أقصى.');
-      if(items.some(item=>!item.subject||!item.title||!(item.file instanceof File)))throw new Error('أكمل المادة والعنوان وملف PDF لكل صف.');
-      if(items.some(item=>item.file.type!=='application/pdf'||item.file.size<1||item.file.size>5*1024*1024))throw new Error('كل ملف يجب أن يكون PDF وبحجم لا يتجاوز ٥ ميغابايت.');
+      if(items.some(item=>!item.subject||!item.files.length))throw new Error('اختر المادة وأضف ملفًا واحدًا على الأقل لكل صف.');
+      const files=items.flatMap(item=>item.files);
+      if(files.length>20)throw new Error('يمكن أن يحتوي الباكدج على ٢٠ ملفًا كحد أقصى.');
+      if(files.some(file=>file.type!=='application/pdf'||file.size<1||file.size>5*1024*1024))throw new Error('كل ملف يجب أن يكون PDF وبحجم لا يتجاوز ٥ ميغابايت.');
+      const uploads=items.flatMap(item=>item.files.map(file=>({subject:item.subject,title:item.files.length===1&&item.title?item.title:(item.title?item.title+' — ':'')+file.name.replace(/\.pdf$/iu,''),file})));
       const packageId=crypto.randomUUID();
-      for(const [index,item] of items.entries()){
-        progress.textContent='جارٍ رفع الملف '+(index+1)+' من '+items.length+'…';
+      for(const [index,item] of uploads.entries()){
+        progress.textContent='جارٍ رفع الملف '+(index+1)+' من '+uploads.length+'…';
         await community({action:'summaryUpload',packageId,packageTitle,title:item.title,subject:item.subject,file:await encodeFile(item.file)});
       }
       await show('review','تم حفظ الباكدج كمسودات.');
