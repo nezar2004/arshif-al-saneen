@@ -365,36 +365,38 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       const groupValues=Object.values(curriculum.groups),allHours=groupValues.some(group=>group.limit>0)?courses.filter(course=>course.group==='core').reduce((sum,course)=>sum+course.hours,0)+groupValues.reduce((sum,group)=>sum+group.limit,0):courses.reduce((sum,course)=>sum+course.hours,0);
       const hoursDone=()=>[...done].reduce((sum,id)=>sum+(byId.get(id)?.hours||0),0);
       const canUnlock=course=>course.prereqs.every(prereq=>prereq.startsWith('#')?hoursDone()>=Number(prereq.slice(1)):(!byId.has(prereq)||done.has(prereq)));
+      heading.hidden=true;note.hidden=true;actions.hidden=true;progress.hidden=true;shell.hidden=true;
+      const page=node('div','',{class:'cis-plan-page',dir:'rtl'}),header=node('header'),mainArea=node('main'),pageTitle=node('h1','الخطة الشجرية لتخصص '+major+'/2025');
+      const bar=node('div','',{class:'cis-plan-bar'}),barFill=node('i');bar.append(barFill);
+      const stats=node('div','',{class:'cis-plan-stats'}),hoursStat=node('span'),materialsStat=node('span'),reset=node('button','ابدأ من جديد',{type:'button'}),official=node('a','الخطة الرسمية',{href:plan.url,target:'_blank',rel:'noopener'});
+      stats.append(hoursStat,materialsStat,official,reset);header.append(pageTitle,bar,stats);
+      const legend=node('p','اضغط على المادة التي أنجزتها لتحديدها. المواد الباهتة متطلباتها لم تكتمل بعد. الأحمر متطلب كلية، والأزرق متطلب قسم، والأخضر مادة منجزة.',{class:'cis-plan-legend'});
+      const pageApp=node('div','',{class:'cis-plan-app'}),pageStatus=node('p','',{class:'cis-plan-status','role':'status','aria-live':'polite'});mainArea.append(legend,pageApp,pageStatus);page.append(header,mainArea);interactiveBody.replaceChildren(page);
       const update=()=>{
         const doneHours=hoursDone(),percent=allHours?Math.round(Math.min(100,doneHours/allHours*100)):0;
-        progressText.textContent=`نسبة الإنجاز: ${percent}% · الساعات: ${doneHours} من ${allHours} · المواد: ${done.size} من ${courses.length}`;
-        progressBar.setAttribute('aria-valuenow',String(percent));progressFill.style.width=percent+'%';
+        barFill.style.width=percent+'%';hoursStat.textContent=`الساعات المنجزة: ${doneHours} من ${allHours}`;materialsStat.textContent=`نسبة الإنجاز: ${percent}% · المواد: ${done.size} من ${courses.length}`;
+      };
+      reset.onclick=async()=>{
+        reset.disabled=true;pageStatus.textContent='جارٍ مسح التحديد…';
+        try{await plannerSave({op:'savePlan',major,completed:[]});pageStatus.textContent='تم بدء الخطة من جديد.';await showInteractive();}
+        catch{pageStatus.textContent='تعذّر مسح التحديد.';}
+        finally{reset.disabled=false;}
       };
       const render=()=>{
-        interactiveBody.replaceChildren();
-        const intro=node('div','',{class:'interactive-plan-intro'});
-        intro.append(node('strong','سنوات IT · الخطة التفاعلية'),node('span','الأحمر متطلب كلية · الأزرق متطلب قسم · الأخضر مادة منجزة'));
-        interactiveBody.append(intro);
+        pageApp.replaceChildren();
         for(const [groupId,group] of Object.entries(curriculum.groups)){
-          const headingRow=node('h5','',{class:'interactive-plan-group-title'}),groupDone=[...done].filter(id=>byId.get(id)?.group===groupId),groupHours=groupDone.reduce((sum,id)=>sum+(byId.get(id)?.hours||0),0);
-          headingRow.append(node('span',group.label));
-          if(group.limit)headingRow.append(node('small',`اختر ${group.limit} ساعات · منجز ${Math.min(groupHours,group.limit)}`));
-          interactiveBody.append(headingRow);
-          const grid=node('div','',{class:'interactive-plan-grid'});
-          courses.filter(course=>course.group===groupId).forEach(course=>{
-            const isDone=done.has(course.id),available=isDone||canUnlock(course),prereqText=course.prereqs.map(prereq=>prereq.startsWith('#')?'إنجاز '+prereq.slice(1)+' ساعة':(byId.get(prereq)?.code||prereq)).join('، '),button=node('button','',{type:'button',class:'interactive-course '+(course.collegeReq?'required ':'')+(isDone?'done':available?'':'locked'),'aria-pressed':String(isDone),'aria-label':course.code+' — '+course.name,title:prereqText?'المتطلبات السابقة: '+prereqText:'اضغط لتحديد المادة كمُنجزة'});
-            button.disabled=!available;
-            button.append(node('span',course.code,{class:'interactive-course-code'}),node('span',course.name,{class:'interactive-course-title'}),node('span',course.hours+' ساعات'+(prereqText?' · يتطلب: '+prereqText:''),{class:'interactive-course-meta'}));
-            button.onclick=async()=>{
-              if(button.disabled)return;
-              if(done.has(course.id))done.delete(course.id);else done.add(course.id);
-              render();update();status.textContent='جارٍ حفظ التحديد…';
-              try{await plannerSave({op:'savePlan',major,completed:[...done]});status.textContent='تم حفظ المواد المنجزة وتحديث نسبة الإنجاز.';}
-              catch{status.dataset.error='true';status.textContent='تعذّر حفظ التحديد.';}
-            };
+          const groupTitle=node('h2','',{class:'cis-plan-group-title'}),groupDone=[...done].filter(id=>byId.get(id)?.group===groupId),groupHours=groupDone.reduce((sum,id)=>sum+(byId.get(id)?.hours||0),0),groupCourses=courses.filter(course=>course.group===groupId);
+          groupTitle.append(node('span',group.label));
+          groupTitle.append(node('small',group.limit?`اختر ${group.limit} ساعات · منجز ${Math.min(groupHours,group.limit)}`:`منجز ${groupDone.length} من ${groupCourses.length}`));pageApp.append(groupTitle);
+          const grid=node('div','',{class:'cis-plan-grid'});
+          groupCourses.forEach(course=>{
+            const isDone=done.has(course.id),available=isDone||canUnlock(course),prereqText=course.prereqs.map(prereq=>prereq.startsWith('#')?'إنجاز '+prereq.slice(1)+' ساعة':(byId.get(prereq)?.code||prereq)).join('، '),button=node('button','',{type:'button',class:'cis-card '+(course.collegeReq?'required ':'')+(isDone?'done':available?'':'locked'),'aria-pressed':String(isDone),'aria-label':course.code+' — '+course.name,title:prereqText?'المتطلبات السابقة: '+prereqText:'اضغط لتحديد المادة كمُنجزة'});
+            button.disabled=!available;button.append(node('span',course.code,{class:'cis-card-code'}),node('span','',{class:'cis-card-copy'}));
+            button.lastChild.append(node('b',course.name),node('span',course.hours+' ساعات'+(prereqText?' · يتطلب: '+prereqText:'')));
+            button.onclick=async()=>{if(button.disabled)return;if(done.has(course.id))done.delete(course.id);else done.add(course.id);render();update();pageStatus.textContent='جارٍ حفظ التحديد…';try{await plannerSave({op:'savePlan',major,completed:[...done]});pageStatus.textContent='تم حفظ المواد المنجزة.';}catch{pageStatus.textContent='تعذّر حفظ التحديد.';}};
             grid.append(button);
           });
-          interactiveBody.append(grid);
+          pageApp.append(grid);
         }
         update();
       };
