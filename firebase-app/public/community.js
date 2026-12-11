@@ -1,4 +1,25 @@
 import {collection,onSnapshot} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {faculty} from '/faculty.js?v=planner1';
+const questionBank=[
+  {q:'أي هجوم بالذكاء الاصطناعي ينشئ وسائط مزيفة شديدة الواقعية؟',o:['Adversarial AI','AI Social Engineering','Dark AI','Deepfake'],a:3,e:'الـ Deepfake يركّب صورة أو صوتًا أو فيديو مزيفًا بشكل واقعي.'},
+  {q:'أي هجوم قد يؤدي إلى انهيار النظام أو تصعيد الصلاحيات؟',o:['Phishing','Buffer overflow','Credential stuffing','SQL injection'],a:1,e:'تجاوز سعة الذاكرة قد يغيّر مسار التنفيذ ويؤدي إلى تصعيد الصلاحيات.'},
+  {q:'استعادة البيانات من النسخ الاحتياطية بعد هجوم فدية مثال على:',o:['Preventative Control','Corrective Control','Detective Control','Recovery Control'],a:3,e:'ضابط الاستعادة يعيد الخدمة والبيانات بعد وقوع الحادث.'},
+  {q:'أي خيار يمثل هجومًا نشطًا؟',o:['Traffic analysis','Packet observation','Credential monitoring','Modification to the data'],a:3,e:'الهجوم النشط يغيّر البيانات أو يؤثر في الخدمة.'},
+  {q:'ما الخاصية التي تصف الهجوم السلبي؟',o:['Observation without changing the data','Data alteration','Service disruption','Resource exhaustion'],a:0,e:'الهجوم السلبي يراقب المعلومات دون تعديلها.'},
+  {q:'فحص أن تكون علامة الطالب بين 0 و100 يسمى:',o:['Consistency validation','Data size validation','Format validation','Range validation'],a:3,e:'التحقق من الحدود الدنيا والعليا هو Range validation.'},
+  {q:'أي هجوم يستخدم كلمة مرور شائعة واحدة ضد حسابات متعددة؟',o:['Credential stuffing','Brute force','Dictionary attack','Password spraying'],a:3,e:'Password spraying يجرّب كلمة شائعة واحدة على حسابات كثيرة.'},
+  {q:'الميزة الأساسية لإخفاء المعلومات (Steganography) مقارنة بالتشفير هي أن:',o:['الرسالة لا تجذب الانتباه لأنها مخفية داخل ملف آخر','تستخدم خوارزميات رياضية أقوى','لا تحتاج مفتاحًا لفك التشفير','تعمل فقط مع الملفات الصوتية'],a:0,e:'الرسالة تكون مخفية داخل وسيط ظاهر بدل أن تبدو كنص مشفّر.'},
+  {q:'تحويل plaintext إلى ciphertext يسمى:',o:['Unscrambling','Deciphering','Restoring plaintext','Enciphering or encryption'],a:3,e:'التشفير هو تحويل النص الصريح إلى نص مشفّر.'},
+  {q:'أي تقنية تستبدل البيانات الحساسة بقيم وهمية واقعية من جدول محدد؟',o:['Shuffling','Substitution','Encryption','Hashing'],a:1,e:'Substitution تستبدل القيمة بقيمة أخرى محافظة على شكل البيانات.'}
+];
+const planData={
+  DA:[['المتطلبات',['STAT 101','MATH 101','MATH 241','CS 142']],['الأساسيات',['DA 201','DA 202','DA 210','DA 220','DA 240','DA 253']],['التخصص',['DA 330','DA 340','DA 350','DA 360','DA 370','DA 380']],['الاختيارية والتخرج',['DA 450','DA 460','DA 470','DA 480','DA 498','DA 499']]],
+  DRG:[['المتطلبات',['MATH 101','CS 142','CS 130','CS 111']],['الأساسيات',['DRG 201','DRG 202','DRG 210','DRG 220','DRG 253']],['التخصص',['DRG 302','DRG 310','DRG 330','DRG 350','DRG 360','DRG 420']],['الاختيارية والتخرج',['DRG 430','DRG 440','DRG 450','DRG 460','DRG 492','DRG 498','DRG 499']]],
+  BIT:[['المتطلبات',['STAT 111','MATH 101','CS 142','CYS 230']],['الأساسيات',['BIT 201','BIT 221','BIT 250','BIT 332','BIT 370','BIT 381']],['التخصص',['BIT 364','BIT 370L','BIT 385','BIT 461','BIT 481','BIT 483']],['الاختيارية والتخرج',['BIT 484','BIT 490','BIT 497','BIT 498','BIT 499']]],
+  CS:[['المتطلبات',['STAT 111','MATH 101','MATH 102','CS 142']],['الأساسيات',['CS 130','CS 210','CS 220','CS 253','CS 260','CS 332']],['التخصص',['CS 310','CS 342','CS 355','CS 360','CS 376','CS 432']],['الاختيارية والتخرج',['CS 433','CS 440','CS 470','CS 480','CS 492','CS 497','CS 498','CS 499']]],
+  CIS:[['المتطلبات',['STAT 111','MATH 101','CS 142','CYS 230']],['الأساسيات',['CIS 111','CIS 120','CIS 210','CIS 214','CIS 253','CIS 260','CIS 332']],['التخصص',['CIS 340','CIS 350','CIS 360','CIS 367','CIS 382','CIS 440','CIS 468']],['الاختيارية والتخرج',['CIS 450','CIS 464','CIS 470','CIS 480','CIS 492','CIS 498','CIS 499']]],
+  CSE:[['المتطلبات',['STAT 111','MATH 101','CS 142','CYS 230']],['الأساسيات',['CSE 210','CSE 220','CSE 230','CSE 240','CSE 253','CSE 260']],['التخصص',['CSE 310','CSE 315','CSE 330','CSE 340','CSE 350','CSE 360','CSE 370']],['الاختيارية والتخرج',['CSE 380','CSE 430','CSE 433','CSE 440','CSE 460','CSE 480','CSE 498','CSE 499']]]
+};
 const formatDate=value=>new Intl.DateTimeFormat('ar-JO',{dateStyle:'medium',timeStyle:'short'}).format(value);
 const decode=base64=>Uint8Array.from(atob(base64),x=>x.charCodeAt(0));
 export async function encodeFile(file){
@@ -143,6 +164,81 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
   },()=>notices.append(node('p','تعذّر تحميل مواعيدك.',{class:'status','data-error':'true'})));
   const timer=setInterval(check,30000);
   window.addEventListener('pagehide',e=>{if(!e.persisted){unsubscribe();clearInterval(timer);}},{once:true});
+  let plannerCache=null, plannerTimer=null;
+  const plannerRequest=async op=>{
+    if(!plannerCache)plannerCache=await community({action:'planner',op:'list'});
+    return plannerCache;
+  };
+  const plannerSave=async payload=>{const result=await community({action:'planner',...payload});plannerCache=null;return result;};
+  const countdown=at=>{
+    const minutes=Math.round((Number(at)-Date.now())/60000), absolute=Math.abs(minutes);
+    if(minutes<0)return 'منذ '+Math.floor(absolute/1440)+' يوم و'+Math.floor((absolute%1440)/60)+' ساعة';
+    return 'بعد '+Math.floor(minutes/1440)+' يوم و'+Math.floor((minutes%1440)/60)+' ساعة و'+(minutes%60)+' دقيقة';
+  };
+  const clearPlannerTimer=()=>{if(plannerTimer){clearInterval(plannerTimer);plannerTimer=null;}};
+  tab('planner-exams','الامتحانات والمواعيد',()=>{
+    clearPlannerTimer();
+    const draft=c.form(pane,'حفظ الموعد',async values=>{
+      const at=new Date(values.get('at')).getTime();
+      if(!Number.isFinite(at))throw new Error('اختر التاريخ والوقت.');
+      await plannerSave({op:'saveExam',title:values.get('title'),subject:values.get('subject'),kind:values.get('kind'),at,location:values.get('location'),link:values.get('link')});
+      await draw();return 'تم حفظ الموعد لحسابك.';
+    });
+    c.field(draft.form,'اسم الامتحان أو الموعد','title','input',{required:'',maxlength:'120'});
+    c.field(draft.form,'المادة','subject','input',{required:'',maxlength:'120'});
+    c.select(draft.form,'النوع','kind',[['exam','امتحان'],['quiz','كويز'],['assignment','تسليم واجب'],['important','موعد مهم']]);
+    c.field(draft.form,'التاريخ والوقت','at','input',{required:'',type:'datetime-local'});
+    c.field(draft.form,'القاعة','location','input',{maxlength:'120',placeholder:'مثال: قاعة 204 أو أونلاين'});
+    c.field(draft.form,'الرابط (اختياري)','link','input',{type:'url',maxlength:'300',placeholder:'https://...'});
+    draft.finish();
+    const content=node('div');pane.append(content);
+    async function draw(){
+      const data=await plannerRequest();content.replaceChildren();
+      if(!data.exams.length)content.append(node('p','لا توجد مواعيد محفوظة بعد.',{class:'muted'}));
+      data.exams.forEach(row=>{
+        const line=node('div','',{class:'admin-row'}), place=row.location||(row.link?'رابط إلكتروني':'');
+        const text=node('span',row.title+' · '+row.subject+' · '+formatDate(row.at)+' · '+countdown(row.at)+(place?' · '+place:''));
+        const remove=c.button('حذف',async()=>{remove.disabled=true;await plannerSave({op:'deleteExam',id:row.id});await draw();});
+        line.append(text,remove);if(row.link)line.append(node('a','فتح الرابط',{href:row.link,target:'_blank',rel:'noopener'}));content.append(line);
+      });
+    }
+    draw().catch(()=>content.append(node('p','تعذّر تحميل مواعيدك.',{class:'status','data-error':'true'})));
+    plannerTimer=setInterval(()=>{if(activePanel==='planner-exams')draw().catch(()=>{});},30000);
+  });
+  tab('planner-schedule','جدول المحاضرات واللابات',()=>{
+    clearPlannerTimer();
+    const draft=c.form(pane,'حفظ الحصة',async values=>{await plannerSave({op:'saveSchedule',subject:values.get('subject'),section:values.get('section'),days:values.get('days'),start:values.get('start'),end:values.get('end'),location:values.get('location'),instructor:values.get('instructor')});await draw();return 'تم حفظ الحصة لحسابك.';});
+    c.field(draft.form,'المادة','subject','input',{required:'',maxlength:'120'});c.field(draft.form,'الشعبة (اختياري)','section','input',{maxlength:'40'});c.field(draft.form,'الأيام','days','input',{required:'',maxlength:'100',placeholder:'الأحد والثلاثاء'});
+    c.field(draft.form,'وقت البداية','start','input',{required:'',type:'time'});c.field(draft.form,'وقت النهاية','end','input',{required:'',type:'time'});c.field(draft.form,'القاعة','location','input',{required:'',maxlength:'120'});c.field(draft.form,'اسم المدرس (اختياري)','instructor','input',{maxlength:'120'});draft.finish();
+    const content=node('div');pane.append(content);
+    async function draw(){const data=await plannerRequest();content.replaceChildren();if(!data.schedules.length)content.append(node('p','لا يوجد جدول محفوظ بعد.',{class:'muted'}));data.schedules.forEach(row=>{const line=node('div','',{class:'admin-row'});line.append(node('span',row.subject+(row.section?' · شعبة '+row.section:'')+' · '+row.days+' · '+row.start+'–'+row.end+' · '+row.location+(row.instructor?' · '+row.instructor:'')),c.button('حذف',async()=>{await plannerSave({op:'deleteSchedule',id:row.id});await draw();}));content.append(line);});}
+    draw().catch(()=>content.append(node('p','تعذّر تحميل جدولك.',{class:'status','data-error':'true'})));
+  });
+  tab('planner-gpa','حساب المعدل من 100',()=>{
+    clearPlannerTimer();
+    const draft=c.form(pane,'حفظ العلامة',async values=>{await plannerSave({op:'saveGrade',subject:values.get('subject'),code:values.get('code'),hours:values.get('hours'),grade:values.get('grade'),term:values.get('term')});await draw();return 'تم حفظ العلامة.';});
+    c.field(draft.form,'اسم المادة','subject','input',{required:'',maxlength:'120'});c.field(draft.form,'رمز المادة (اختياري)','code','input',{maxlength:'30'});c.field(draft.form,'عدد الساعات','hours','input',{required:'',type:'number',min:'1',max:'20',step:'1'});c.field(draft.form,'العلامة من 100','grade','input',{required:'',type:'number',min:'0',max:'100',step:'0.01'});c.field(draft.form,'الفصل الدراسي','term','input',{required:'',maxlength:'60',placeholder:'مثال: 2026/2027 - الأول'});draft.finish();
+    const content=node('div');pane.append(content);
+    async function draw(){const data=await plannerRequest(), grades=data.grades;content.replaceChildren();const totalHours=grades.reduce((sum,x)=>sum+Number(x.hours||0),0),totalPoints=grades.reduce((sum,x)=>sum+Number(x.hours||0)*Number(x.grade||0),0);const summary=node('div','',{class:'grid'});summary.append(node('article','المعدل التراكمي: '+(totalHours?(totalPoints/totalHours).toFixed(2):'—')+' / 100',{class:'subject-card'}));const terms=[...new Set(grades.map(x=>x.term).filter(Boolean))];terms.forEach(term=>{const rows=grades.filter(x=>x.term===term),hours=rows.reduce((s,x)=>s+Number(x.hours||0),0),points=rows.reduce((s,x)=>s+Number(x.hours||0)*Number(x.grade||0),0);summary.append(node('article','معدل '+term+': '+(hours?(points/hours).toFixed(2):'—')+' / 100',{class:'subject-card'}));});content.append(summary);if(!grades.length)content.append(node('p','أضف موادك وعلاماتك لتحسب المعدل.',{class:'muted'}));grades.forEach(row=>{const line=node('div','',{class:'admin-row'});line.append(node('span',(row.code?row.code+' · ':'')+row.subject+' · '+row.grade+'/100 · '+row.hours+' ساعات · '+row.term),c.button('حذف',async()=>{await plannerSave({op:'deleteGrade',id:row.id});await draw();}));content.append(line);});}
+    draw().catch(()=>content.append(node('p','تعذّر تحميل العلامات.',{class:'status','data-error':'true'})));
+  });
+  tab('question-bank','بنك الأسئلة',()=>{
+    clearPlannerTimer();let index=0,score=0,answered=false;const area=node('div');pane.append(area);
+    function draw(){
+      const item=questionBank[index];answered=false;area.replaceChildren();
+      const progress=node('p','السؤال '+(index+1)+' من '+questionBank.length+' · النتيجة '+score,{class:'muted'}),card=node('article','',{class:'discussion-item'});card.append(node('h3',item.q));
+      const options=node('div','',{class:'study-actions'});item.o.forEach((choice,n)=>{const button=c.button(choice,()=>{if(answered)return;answered=true;button.classList.add(n===item.a?'primary':'wrong');if(n===item.a)score++;feedback.textContent=(n===item.a?'إجابة صحيحة. ':'إجابة غير صحيحة. ')+item.e;progress.textContent='السؤال '+(index+1)+' من '+questionBank.length+' · النتيجة '+score;next.hidden=false;});options.append(button);});
+      const feedback=node('p','',{class:'status','aria-live':'polite'}),next=c.button(index===questionBank.length-1?'إعادة الاختبار':'السؤال التالي',()=>{if(index===questionBank.length-1){index=0;score=0;}else index++;draw();},{class:'primary',hidden:''});card.append(options,feedback,next);area.append(progress,card);
+    }
+    draw();
+  });
+  tab('study-plans','الخطة الدراسية',()=>{
+    clearPlannerTimer();
+    const box=node('div');const select=c.select(box,'اختر التخصص','plan',[['DA','DA — علم البيانات والذكاء الاصطناعي'],['DRG','DRG — التصميم الجرافيكي'],['BIT','BIT — تكنولوجيا معلومات الأعمال'],['CS','CS — علوم الحاسوب'],['CIS','CIS — نظم المعلومات الحاسوبية'],['CSE','CSE — هندسة البرمجيات']]);const tree=node('div','',{class:'plan-tree'});const note=node('p','خطة شجرية مبسطة بدون شعار؛ الأسهم بين المراحل توضّح التسلسل والمتطلبات السابقة.',{class:'muted'});box.append(tree,note);const show=()=>{tree.replaceChildren();for(const [title,courses] of planData[select.value]){const column=node('section','',{class:'plan-stage'});column.append(node('h4',title));for(const course of courses)column.append(node('span',course,{class:'plan-node'}));tree.append(column);}};select.onchange=show;show();pane.append(box);
+  });
+  tab('faculty','دليل المدرسين',()=>{
+    clearPlannerTimer();const list=node('div','',{class:'grid'});faculty.forEach(person=>{const card=node('article','',{class:'subject-card'});card.append(node('strong',person.name),node('a',person.email,{href:'mailto:'+person.email}));list.append(card);});pane.append(list);
+  });
   tab('summaries','ملخصات المحاضرات',async()=>{
     const content=node('div','جارٍ تحميل الملخصات…');pane.append(content);
     try{
@@ -218,3 +314,4 @@ export function examConversation({pane,community,node,exam}){
   c.field(report.form,'وصف المشكلة','body','textarea',{required:'',maxlength:'1500',rows:'3'});report.finish();
   return index=>{page=index;title.textContent='الحلول والنقاش · صورة '+(index+1);add.form.reset();report.form.reset();refresh();};
 }
+

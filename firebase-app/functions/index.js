@@ -533,6 +533,44 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
     });
   }
   const profile=await activeStudent(request);
+  if(data.action==='planner'){
+    const op=text(data.op,30), base=db.collection('students').doc(uid);
+    const clean=(value,max)=>text(value,max);
+    const rows=async name=>{
+      const snap=await base.collection(name).orderBy('createdAt','desc').get();
+      return snap.docs.map(doc=>({id:doc.id,...doc.data(),createdAt:doc.data().createdAt?.toMillis?.()??0}));
+    };
+    if(op==='list'){
+      const [exams,schedules,grades]=await Promise.all([rows('plannerExams'),rows('schedules'),rows('grades')]);
+      return {exams,schedules,grades};
+    }
+    if(op==='saveExam'){
+      const title=clean(data.title,120), subject=clean(data.subject,120), kind=clean(data.kind,40), location=clean(data.location,240), link=clean(data.link,300);
+      const at=Number(data.at);
+      if(!title||!subject||!kind||!Number.isFinite(at)||at<0||(!location&&!link))invalid('أدخل اسم الموعد والمادة والنوع ووسيلة الوصول.');
+      const ref=await base.collection('plannerExams').add({title,subject,kind,at,location,link,createdAt:Timestamp.now()});
+      return {id:ref.id};
+    }
+    if(op==='deleteExam'||op==='deleteSchedule'||op==='deleteGrade'){
+      const id=clean(data.id,80); if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))invalid('العنصر غير صالح.');
+      const names={deleteExam:'plannerExams',deleteSchedule:'schedules',deleteGrade:'grades'};
+      await base.collection(names[op]).doc(id).delete(); return {ok:true};
+    }
+    if(op==='saveSchedule'){
+      const subject=clean(data.subject,120), section=clean(data.section,40), days=clean(data.days,100), start=clean(data.start,10), end=clean(data.end,10), location=clean(data.location,120), instructor=clean(data.instructor,120);
+      if(!subject||!days||!start||!end||!location)invalid('أدخل المادة والأيام والوقت والقاعة.');
+      const ref=await base.collection('schedules').add({subject,section,days,start,end,location,instructor,createdAt:Timestamp.now()});
+      return {id:ref.id};
+    }
+    if(op==='saveGrade'){
+      const id=clean(data.id,80), subject=clean(data.subject,120), code=clean(data.code,30), term=clean(data.term,60), hours=Number(data.hours), grade=Number(data.grade);
+      if(!subject||!term||!Number.isInteger(hours)||hours<1||hours>20||!Number.isFinite(grade)||grade<0||grade>100)invalid('أدخل مادة وفصلًا وساعات وعلامة من 0 إلى 100.');
+      const payload={subject,code,term,hours,grade,createdAt:Timestamp.now()};
+      const ref=id?base.collection('grades').doc(id):base.collection('grades').doc(); await ref.set(payload,{merge:!!id});
+      return {id:ref.id};
+    }
+    invalid('عملية الأدوات غير صالحة.');
+  }
   if(data.action==='summaries'){
     const [summarySnap,subjectSnap]=await Promise.all([
       db.collection('summaries').where('status','==','published').get(),
@@ -587,4 +625,5 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
   }
   invalid('العملية غير متاحة.');
 });
+
 

@@ -1,5 +1,5 @@
 import {collection,doc,getDocs,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {communityPanel,examConversation} from '/community.js';
+import {communityPanel,examConversation} from '/community.js?v=planner1';
 
 const kinds={mid:'ميد',final:'فاينل',quiz:'كويز',makeup:'ميك أب',general:'سنوات عامة',mixed:'ميد وفاينل',first:'فيرست',second:'سكند'};
 const terms={first:'الأول',second:'الثاني',summer:'الصيفي'};
@@ -246,3 +246,4 @@ export async function studyWorkspace({main,user,db,materials,favoriteSubjects,li
   render();
   communityPanel({main,user,db,community,reminderRequest:reminders,node,names,alarmNav:tabs,alarmArea});
 }
+
