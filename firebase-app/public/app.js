@@ -5,7 +5,7 @@ import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'https://www.g
 import {getStorage,connectStorageEmulator} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 import {production} from '/config.js';
 import {adminWorkspace} from '/admin.js?v=summary-packages3';
-import {groupSubjects,normalize,studyWorkspace} from '/study.js?v=planner9';
+import {groupSubjects,normalize,studyWorkspace} from '/study.js?v=planner10';
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 const main=document.querySelector('#main'), theme=document.querySelector('#theme');
 const pref=matchMedia('(prefers-color-scheme: dark)');
@@ -168,6 +168,18 @@ function explain(error){
   if(error?.code?.startsWith('auth/'))return 'تعذّر إكمال الطلب. تحقّق من بياناتك وحاول مرة أخرى.';
   return 'تعذّر الاتصال بالخدمة. جرّب مرة أخرى.';
 }
+async function retryRequest(run,attempts=3){
+  let lastError;
+  for(let attempt=0;attempt<attempts;attempt++){
+    try{return await run();}
+    catch(error){
+      lastError=error;
+      if(attempt===attempts-1)throw error;
+      await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+    }
+  }
+  throw lastError;
+}
 function submit(form,label,run,report){
   const button=node('button',label,{class:'primary',type:'submit'});form.append(button);
   form.onsubmit=async event=>{
@@ -328,7 +340,7 @@ async function dashboard(staff){
   try{
     const user=await session();
     if(!user||!user.emailVerified){location.replace(staff?'/staff':'/');return;}
-    const role=(await getDoc(doc(db,'roles',user.uid))).data();
+    const role=(await retryRequest(()=>getDoc(doc(db,'roles',user.uid)))).data();
     if(!role?.active||!(staff?['owner','assistant'].includes(role.role):role.role==='student')){
       location.replace(staff?'/staff':'/');return;
     }
@@ -341,7 +353,7 @@ async function dashboard(staff){
         community:async data=>(await httpsCallable(functions,'community')(data)).data,node,field,message,submit});
       return;
     }
-    const warning=await account({action:'warningStatus'});
+    const warning=await retryRequest(()=>account({action:'warningStatus'}));
     if(warning?.status==='suspended'){
       await signOut(auth);
       report(warning.message||'تم إيقاف الحساب مؤقتًا. تواصل مع صاحب الموقع.',true);
@@ -351,13 +363,19 @@ async function dashboard(staff){
       main.append(warningGate(warning));
       return;
     }
-    const profile=(await getDoc(doc(db,'students',user.uid))).data();
-    const materials=await getDocs(query(collection(db,'subjects'),where('active','==',true)));
+    const profile=(await retryRequest(()=>getDoc(doc(db,'students',user.uid)))).data();
+    const materials=await retryRequest(()=>getDocs(query(collection(db,'subjects'),where('active','==',true))));
     await studyWorkspace({main,user,db,materials:materials.docs,favoriteSubjects:profile?.subjects??[],node,message,
-      reminders:async data=>(await httpsCallable(functions,'reminders')(data)).data,
-      library:async data=>(await httpsCallable(functions,'library')(data)).data,
-      community:async data=>(await httpsCallable(functions,'community')(data)).data});
-  }catch(error){report(explain(error),true);}
+      retry:retryRequest,
+      reminders:async data=>(await retryRequest(()=>httpsCallable(functions,'reminders')(data))).data,
+      library:async data=>(await retryRequest(()=>httpsCallable(functions,'library')(data))).data,
+      community:async data=>(await retryRequest(()=>httpsCallable(functions,'community')(data))).data});
+  }catch(error){
+    report(explain(error),true);
+    const retry=node('button','إعادة المحاولة',{type:'button',class:'primary'});
+    retry.onclick=()=>location.reload();
+    main.append(retry);
+  }
 }
 if(route==='/register')register();
 else if(route==='/verify')verify();

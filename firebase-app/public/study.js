@@ -29,9 +29,10 @@ export function groupSubjects(materials){
   return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,'ar'));
 }
 
-export async function studyWorkspace({main,user,db,materials,favoriteSubjects,library,community,reminders,node,message}){
+export async function studyWorkspace({main,user,db,materials,favoriteSubjects,library,community,reminders,retry, node,message}){
   const report=message(main);
-  const [catalog,saved]=await Promise.all([library({action:'list'}),getDocs(collection(db,'students',user.uid,'study'))]);
+  const load=retry??(run=>run());
+  const [catalog,saved]=await load(()=>Promise.all([library({action:'list'}),getDocs(collection(db,'students',user.uid,'study'))]));
   const records=new Map(saved.docs.map(x=>[x.id,x.data()]));
   const groups=groupSubjects(materials);
   const activeMaterials=groups.flatMap(([,items])=>items);
