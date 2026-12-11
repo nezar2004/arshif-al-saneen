@@ -13,7 +13,10 @@ app.set('trust proxy',1);
 app.get('/healthz',(_req,res)=>res.json({ok:true}));
 const parse=express.json({limit:'30mb'});
 for(const name of ['accounts','management','library','community','reminders','announcements']){
-  app.post('/api/'+name,parse,(req,res)=>handlers[name](req,res));
+  app.post('/api/'+name,parse,async(req,res,next)=>{
+    try{await handlers[name](req,res);}
+    catch(error){next(error);}
+  });
 }
 app.post('/internal/reminders',reminderPush({db:getFirestore()}).dispatch);
 const publicDir=path.join(__dirname,'../public');
@@ -23,7 +26,8 @@ app.use((_req,res)=>res.sendStatus(404));
 app.use((error,_req,res,_next)=>{
   if(res.headersSent)return res.end();
   const large=error.type==='entity.too.large';
-  res.status(large?413:400).json({error:{status:large?'RESOURCE_EXHAUSTED':'INVALID_ARGUMENT',message:large?'حجم الملف أكبر من المسموح.':'بيانات الطلب غير صالحة.'}});
+  const quota=Number(error?.code)===8||/quota exceeded|resource[_ -]?exhausted/i.test(`${error?.details??''} ${error?.message??''} ${String(error)}`);
+  res.status(large||quota?413:400).json({error:{status:large?'RESOURCE_EXHAUSTED':quota?'RESOURCE_EXHAUSTED':'INTERNAL',message:large?'حجم الملف أكبر من المسموح.':quota?'تم تجاوز حصة قراءة قاعدة البيانات اليومية. ستعود الخدمة بعد إعادة ضبط الحصة.':'تعذّر تنفيذ الطلب الآن.'}});
 });
 const server=app.listen(Number(process.env.PORT||10000),'0.0.0.0');
 process.on('SIGTERM',()=>server.close(()=>process.exit(0)));
