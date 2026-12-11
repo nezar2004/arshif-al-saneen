@@ -50,7 +50,11 @@
 .study-card[data-section]{--card-text:#fff;--card-muted:#f2eefe;--card-bg:#55406f;--card-border:#cbb8fa;background:var(--card-bg);color:var(--card-text);border-color:var(--card-border)}
 .study-card[data-section] .muted{color:var(--card-muted)}
 .study-card[data-section] .study-actions button:not(.primary){color:var(--card-text);border-color:color-mix(in srgb,var(--card-text) 48%,transparent);background:transparent}
-.plan-image{display:block;width:100%;height:auto;margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.plan-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px;overflow:auto;padding:4px}
+.plan-stage{position:relative;display:grid;align-content:start;gap:7px;min-width:150px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--wash)}
+.plan-stage:not(:last-child)::after{content:'→';position:absolute;inset-inline-end:-14px;top:50%;z-index:2;color:var(--primary);font-size:1.3rem;font-weight:800}
+.plan-stage h4{margin:0 0 5px;color:var(--primary)}
+.plan-node{display:block;padding:7px 8px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-weight:700;font-size:.9rem;text-align:center}
 .study-section .subject-card{font-size:1rem;display:grid;gap:8px}
 .study-section button.wrong{border-color:var(--error);color:var(--error)}
 .study-card[data-section] .study-actions button:not(.primary):hover{background:color-mix(in srgb,var(--card-text) 14%,transparent)}

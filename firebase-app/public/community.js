@@ -12,6 +12,14 @@ const questionBank=[
   {q:'تحويل plaintext إلى ciphertext يسمى:',o:['Unscrambling','Deciphering','Restoring plaintext','Enciphering or encryption'],a:3,e:'التشفير هو تحويل النص الصريح إلى نص مشفّر.'},
   {q:'أي تقنية تستبدل البيانات الحساسة بقيم وهمية واقعية من جدول محدد؟',o:['Shuffling','Substitution','Encryption','Hashing'],a:1,e:'Substitution تستبدل القيمة بقيمة أخرى محافظة على شكل البيانات.'}
 ];
+const planData={
+  DA:[['المتطلبات',['STAT 101','MATH 101','MATH 241','CS 142']],['الأساسيات',['DA 201','DA 202','DA 210','DA 220','DA 240','DA 253']],['التخصص',['DA 330','DA 340','DA 350','DA 360','DA 370','DA 380']],['الاختيارية والتخرج',['DA 450','DA 460','DA 470','DA 480','DA 498','DA 499']]],
+  DRG:[['المتطلبات',['MATH 101','CS 142','CS 130','CS 111']],['الأساسيات',['DRG 201','DRG 202','DRG 210','DRG 220','DRG 253']],['التخصص',['DRG 302','DRG 310','DRG 330','DRG 350','DRG 360','DRG 420']],['الاختيارية والتخرج',['DRG 430','DRG 440','DRG 450','DRG 460','DRG 492','DRG 498','DRG 499']]],
+  BIT:[['المتطلبات',['STAT 111','MATH 101','CS 142','CYS 230']],['الأساسيات',['BIT 201','BIT 221','BIT 250','BIT 332','BIT 370','BIT 381']],['التخصص',['BIT 364','BIT 370L','BIT 385','BIT 461','BIT 481','BIT 483']],['الاختيارية والتخرج',['BIT 484','BIT 490','BIT 497','BIT 498','BIT 499']]],
+  CS:[['المتطلبات',['STAT 111','MATH 101','MATH 102','CS 142']],['الأساسيات',['CS 130','CS 210','CS 220','CS 253','CS 260','CS 332']],['التخصص',['CS 310','CS 342','CS 355','CS 360','CS 376','CS 432']],['الاختيارية والتخرج',['CS 433','CS 440','CS 470','CS 480','CS 492','CS 497','CS 498','CS 499']]],
+  CIS:[['المتطلبات',['STAT 111','MATH 101','CS 142','CYS 230']],['الأساسيات',['CIS 111','CIS 120','CIS 210','CIS 214','CIS 253','CIS 260','CIS 332']],['التخصص',['CIS 340','CIS 350','CIS 360','CIS 367','CIS 382','CIS 440','CIS 468']],['الاختيارية والتخرج',['CIS 450','CIS 464','CIS 470','CIS 480','CIS 492','CIS 498','CIS 499']]],
+  CSE:[['المتطلبات',['STAT 111','MATH 101','CS 142','CYS 230']],['الأساسيات',['CSE 210','CSE 220','CSE 230','CSE 240','CSE 253','CSE 260']],['التخصص',['CSE 310','CSE 315','CSE 330','CSE 340','CSE 350','CSE 360','CSE 370']],['الاختيارية والتخرج',['CSE 380','CSE 430','CSE 433','CSE 440','CSE 460','CSE 480','CSE 498','CSE 499']]]
+};
 const formatDate=value=>new Intl.DateTimeFormat('ar-JO',{dateStyle:'medium',timeStyle:'short'}).format(value);
 const decode=base64=>Uint8Array.from(atob(base64),x=>x.charCodeAt(0));
 export async function encodeFile(file){
@@ -226,7 +234,7 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
   });
   tab('study-plans','الخطة الدراسية',()=>{
     clearPlannerTimer();
-    const box=node('div');const select=c.select(box,'اختر التخصص','plan',[['DA','DA — علم البيانات والذكاء الاصطناعي'],['DRG','DRG — التصميم الجرافيكي'],['BIT','BIT — تكنولوجيا معلومات الأعمال'],['CS','CS — علوم الحاسوب'],['CIS','CIS — نظم المعلومات الحاسوبية'],['CSE','CSE — هندسة البرمجيات']]);const image=node('img','',{class:'plan-image',alt:'الخطة الشجرية للتخصص'});const note=node('p','الأسهم توضّح المتطلبات السابقة، والخطة للعرض والاسترشاد.',{class:'muted'});box.append(image,note);const show=()=>{image.src='/study-plans/'+select.value+'-2025-sanawat-it.png';image.alt='الخطة الشجرية لتخصص '+select.value;};select.onchange=show;show();pane.append(box);
+    const box=node('div');const select=c.select(box,'اختر التخصص','plan',[['DA','DA — علم البيانات والذكاء الاصطناعي'],['DRG','DRG — التصميم الجرافيكي'],['BIT','BIT — تكنولوجيا معلومات الأعمال'],['CS','CS — علوم الحاسوب'],['CIS','CIS — نظم المعلومات الحاسوبية'],['CSE','CSE — هندسة البرمجيات']]);const tree=node('div','',{class:'plan-tree'});const note=node('p','خطة شجرية مبسطة بدون شعار؛ الأسهم بين المراحل توضّح التسلسل والمتطلبات السابقة.',{class:'muted'});box.append(tree,note);const show=()=>{tree.replaceChildren();for(const [title,courses] of planData[select.value]){const column=node('section','',{class:'plan-stage'});column.append(node('h4',title));for(const course of courses)column.append(node('span',course,{class:'plan-node'}));tree.append(column);}};select.onchange=show;show();pane.append(box);
   });
   tab('faculty','دليل المدرسين',()=>{
     clearPlannerTimer();const list=node('div','',{class:'grid'});faculty.forEach(person=>{const card=node('article','',{class:'subject-card'});card.append(node('strong',person.name),node('a',person.email,{href:'mailto:'+person.email}));list.append(card);});pane.append(list);
