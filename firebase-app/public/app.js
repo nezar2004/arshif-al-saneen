@@ -4,7 +4,7 @@ import {getFirestore,connectFirestoreEmulator,collection,query,where,getDocs,doc
 import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
 import {getStorage,connectStorageEmulator} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 import {production} from '/config.js';
-import {adminWorkspace} from '/admin.js?v=summary-packages1';
+import {adminWorkspace} from '/admin.js?v=summary-packages2';
 import {groupSubjects,normalize,studyWorkspace} from '/study.js?v=planner9';
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 const main=document.querySelector('#main'), theme=document.querySelector('#theme');
@@ -159,6 +159,7 @@ function warningGate(warning){
   return gate;
 }
 function explain(error){
+  if(error instanceof Error&&!error.code&&error.message)return error.message;
   if(error?.code?.startsWith('functions/')&&!['functions/internal','functions/unknown','functions/unavailable'].includes(error.code)) return error.message;
   if(error?.code==='auth/too-many-requests')return 'محاولات كثيرة. جرّب بعد قليل.';
   if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found'].includes(error?.code))return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
