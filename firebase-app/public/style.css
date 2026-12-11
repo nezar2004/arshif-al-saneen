@@ -50,6 +50,9 @@
 .study-card[data-section]{--card-text:#fff;--card-muted:#f2eefe;--card-bg:#55406f;--card-border:#cbb8fa;background:var(--card-bg);color:var(--card-text);border-color:var(--card-border)}
 .study-card[data-section] .muted{color:var(--card-muted)}
 .study-card[data-section] .study-actions button:not(.primary){color:var(--card-text);border-color:color-mix(in srgb,var(--card-text) 48%,transparent);background:transparent}
+.plan-image{display:block;width:100%;height:auto;margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.study-section .subject-card{font-size:1rem;display:grid;gap:8px}
+.study-section button.wrong{border-color:var(--error);color:var(--error)}
 .study-card[data-section] .study-actions button:not(.primary):hover{background:color-mix(in srgb,var(--card-text) 14%,transparent)}
 .study-card[data-section] .primary{background:#fff;color:var(--card-bg);border-color:#fff}
 .study-card[data-section='BIT']{--card-bg:#13795b;--card-border:#6fd4ac;--card-muted:#e6fff4}
