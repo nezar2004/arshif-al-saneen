@@ -541,8 +541,8 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
       return snap.docs.map(doc=>({id:doc.id,...doc.data(),createdAt:doc.data().createdAt?.toMillis?.()??0}));
     };
     if(op==='list'){
-      const [exams,schedules,grades]=await Promise.all([rows('plannerExams'),rows('schedules'),rows('grades')]);
-      return {exams,schedules,grades};
+      const [exams,schedules,grades,baseSnap]=await Promise.all([rows('plannerExams'),rows('schedules'),rows('grades'),base.collection('plannerMeta').doc('gpa').get()]);
+      return {exams,schedules,grades,base:baseSnap.exists?baseSnap.data():null};
     }
     if(op==='saveExam'){
       const title=clean(data.title,120), subject=clean(data.subject,120), kind=clean(data.kind,40), location=clean(data.location,240), link=clean(data.link,300);
@@ -568,6 +568,12 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
       const payload={subject,code,term,hours,grade,createdAt:Timestamp.now()};
       const ref=id?base.collection('grades').doc(id):base.collection('grades').doc(); await ref.set(payload,{merge:!!id});
       return {id:ref.id};
+    }
+    if(op==='saveBase'){
+      const gpa=Number(data.gpa), hours=Number(data.hours);
+      if(!Number.isFinite(gpa)||gpa<0||gpa>100||!Number.isInteger(hours)||hours<0||hours>500)invalid('أدخل المعدل التراكمي السابق من 0 إلى 100 وعدد الساعات السابقة.');
+      await base.collection('plannerMeta').doc('gpa').set({gpa,hours,updatedAt:Timestamp.now()},{merge:true});
+      return {ok:true};
     }
     invalid('عملية الأدوات غير صالحة.');
   }

@@ -42,7 +42,7 @@ function controls(node){
     for(const [key,label] of options)input.append(node('option',label,{value:key}));
     return input;
   }
-  function form(parent,label,run){
+  function form(parent,label,run,options={}){
     const form=node('form'), status=node('p','',{role:'status','aria-live':'polite',class:'status'});
     parent.append(form,status);
     const finish=()=>{
@@ -50,7 +50,7 @@ function controls(node){
       form.append(send);
       form.onsubmit=async event=>{
         event.preventDefault();send.disabled=true;status.textContent='';
-        try{const info=await run(new FormData(form));status.dataset.error='false';status.textContent=info||'تم الحفظ.';form.reset();}
+        try{const info=await run(new FormData(form));status.dataset.error='false';status.textContent=info||'تم الحفظ.';if(options.reset!==false)form.reset();}
         catch(error){status.dataset.error='true';status.textContent=error.message||'تعذّر تنفيذ الطلب.';}
         finally{send.disabled=false;}
       };
@@ -217,10 +217,29 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
   });
   tab('planner-gpa','حساب المعدل من 100',()=>{
     clearPlannerTimer();
+    const baseDraft=c.form(pane,'حفظ المعدل السابق',async values=>{await plannerSave({op:'saveBase',gpa:values.get('baseGpa'),hours:values.get('baseHours')});await draw();return 'تم حفظ معدلك السابق وساعاتك السابقة.';},{reset:false});
+    const baseGpa=c.field(baseDraft.form,'المعدل التراكمي السابق من 100','baseGpa','input',{required:'',type:'number',min:'0',max:'100',step:'0.01'});
+    const baseHours=c.field(baseDraft.form,'الساعات المجتازة سابقًا','baseHours','input',{required:'',type:'number',min:'0',max:'500',step:'1'});baseDraft.finish();
     const draft=c.form(pane,'حفظ العلامة',async values=>{await plannerSave({op:'saveGrade',subject:values.get('subject'),code:values.get('code'),hours:values.get('hours'),grade:values.get('grade'),term:values.get('term')});await draw();return 'تم حفظ العلامة.';});
     c.field(draft.form,'اسم المادة','subject','input',{required:'',maxlength:'120'});c.field(draft.form,'رمز المادة (اختياري)','code','input',{maxlength:'30'});c.field(draft.form,'عدد الساعات','hours','input',{required:'',type:'number',min:'1',max:'20',step:'1'});c.field(draft.form,'العلامة من 100','grade','input',{required:'',type:'number',min:'0',max:'100',step:'0.01'});c.field(draft.form,'الفصل الدراسي','term','input',{required:'',maxlength:'60',placeholder:'مثال: 2026/2027 - الأول'});draft.finish();
     const content=node('div');pane.append(content);
-    async function draw(){const data=await plannerRequest(), grades=data.grades;content.replaceChildren();const totalHours=grades.reduce((sum,x)=>sum+Number(x.hours||0),0),totalPoints=grades.reduce((sum,x)=>sum+Number(x.hours||0)*Number(x.grade||0),0);const summary=node('div','',{class:'grid'});summary.append(node('article','المعدل التراكمي: '+(totalHours?(totalPoints/totalHours).toFixed(2):'—')+' / 100',{class:'subject-card'}));const terms=[...new Set(grades.map(x=>x.term).filter(Boolean))];terms.forEach(term=>{const rows=grades.filter(x=>x.term===term),hours=rows.reduce((s,x)=>s+Number(x.hours||0),0),points=rows.reduce((s,x)=>s+Number(x.hours||0)*Number(x.grade||0),0);summary.append(node('article','معدل '+term+': '+(hours?(points/hours).toFixed(2):'—')+' / 100',{class:'subject-card'}));});content.append(summary);if(!grades.length)content.append(node('p','أضف موادك وعلاماتك لتحسب المعدل.',{class:'muted'}));grades.forEach(row=>{const line=node('div','',{class:'admin-row'});line.append(node('span',(row.code?row.code+' · ':'')+row.subject+' · '+row.grade+'/100 · '+row.hours+' ساعات · '+row.term),c.button('حذف',async()=>{await plannerSave({op:'deleteGrade',id:row.id});await draw();}));content.append(line);});}
+    async function draw(){
+      const data=await plannerRequest(), grades=data.grades, base=data.base||{};
+      baseGpa.value=base.gpa??'';baseHours.value=base.hours??'';
+      content.replaceChildren();
+      const terms=[...new Set(grades.map(x=>x.term).filter(Boolean))];
+      const latestTerm=grades.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0]?.term||terms[terms.length-1];
+      const current=grades.filter(x=>x.term===latestTerm), currentHours=current.reduce((s,x)=>s+Number(x.hours||0),0), currentPoints=current.reduce((s,x)=>s+Number(x.hours||0)*Number(x.grade||0),0), currentGpa=currentHours?currentPoints/currentHours:null;
+      const oldGpa=Number(base.gpa),oldHours=Number(base.hours),validBase=Number.isFinite(oldGpa)&&Number.isInteger(oldHours),newHours=validBase?oldHours+currentHours:0,newGpa=validBase&&newHours?(oldGpa*oldHours+currentPoints)/newHours:null,difference=newGpa===null?null:newGpa-oldGpa;
+      const summary=node('div','',{class:'grid'});
+      summary.append(node('article','معدل الفصل '+(latestTerm||'الحالي')+': '+(currentGpa===null?'—':currentGpa.toFixed(2))+' / 100',{class:'subject-card'}));
+      summary.append(node('article','المعدل التراكمي الجديد: '+(newGpa===null?'أدخل معدلك السابق أولًا':newGpa.toFixed(2)+' / 100'),{class:'subject-card'}));
+      summary.append(node('article','الفرق عن المعدل السابق: '+(difference===null?'—':(difference>=0?'+':'')+difference.toFixed(2)),{class:'subject-card'}));
+      content.append(summary);
+      if(!grades.length)content.append(node('p','أضف موادك وعلاماتها أولًا، ثم يظهر معدل الفصل والتراكمي الجديد.',{class:'muted'}));
+      for(const term of terms){const rows=grades.filter(x=>x.term===term),hours=rows.reduce((s,x)=>s+Number(x.hours||0),0),points=rows.reduce((s,x)=>s+Number(x.hours||0)*Number(x.grade||0),0);content.append(node('p','معدل '+term+': '+(hours?(points/hours).toFixed(2):'—')+' / 100',{class:'muted'}));}
+      grades.forEach(row=>{const line=node('div','',{class:'admin-row'});line.append(node('span',(row.code?row.code+' · ':'')+row.subject+' · '+row.grade+'/100 · '+row.hours+' ساعات · '+row.term),c.button('حذف',async()=>{await plannerSave({op:'deleteGrade',id:row.id});await draw();}));content.append(line);});
+    }
     draw().catch(()=>content.append(node('p','تعذّر تحميل العلامات.',{class:'status','data-error':'true'})));
   });
   tab('question-bank','بنك الأسئلة',()=>{
