@@ -351,13 +351,16 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
           }
           const groups=[];
           for(const run of runs){
-            const match=groups.find(group=>run.y<=group.lastY+2&&run.x<group.maxX-3&&run.x+run.w>group.minX+3);
+            // White course text cuts the coloured badge into several runs.
+            // Allow those small vertical gaps to belong to the same badge;
+            // using only a two-pixel gap made every real card disappear.
+            const match=groups.find(group=>run.y<=group.lastY+12&&run.x<group.maxX-3&&run.x+run.w>group.minX+3);
             if(match){match.runs.push(run);match.lastY=run.y;match.minX=Math.min(match.minX,run.x);match.maxX=Math.max(match.maxX,run.x+run.w-1);}
             else groups.push({runs:[run],lastY:run.y,minX:run.x,maxX:run.x+run.w-1});
           }
           const found=[];
           for(const group of groups){
-            if(group.runs.length<18)continue;
+            if(group.runs.length<8)continue;
             const starts=group.runs.map(run=>run.x).sort((a,b)=>a-b),ends=group.runs.map(run=>run.x+run.w-1).sort((a,b)=>a-b),middle=Math.floor(starts.length/2);
             const x=starts[middle],right=ends[middle],y=group.runs[0].y,h=group.lastY-y+1,w=right-x+1;
             if(w>=22&&w<=115&&h>=22&&h<=115&&!(x>width*.78&&y<height*.38))found.push({x,y,w,h});
