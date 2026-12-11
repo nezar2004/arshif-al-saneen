@@ -297,7 +297,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
       if(items.some(item=>!item.subject||!item.files.length))throw new Error('اختر المادة وأضف ملفًا واحدًا على الأقل لكل صف.');
       const files=items.flatMap(item=>item.files);
       if(files.length>20)throw new Error('يمكن أن يحتوي الباكدج على ٢٠ ملفًا كحد أقصى.');
-      if(files.some(file=>(file.type&&file.type!=='application/pdf'&&!/\.pdf$/iu.test(file.name))||file.size<1||file.size>5*1024*1024))throw new Error('كل ملف يجب أن يكون PDF وبحجم لا يتجاوز ٥ ميغابايت.');
+      if(files.some(file=>(file.type&&file.type!=='application/pdf'&&!/\.pdf$/iu.test(file.name))||file.size<1||file.size>10*1024*1024))throw new Error('كل ملف يجب أن يكون PDF وبحجم لا يتجاوز ١٠ ميغابايت.');
       const uploads=items.flatMap(item=>item.files.map(file=>({subject:item.subject,title:item.files.length===1&&item.title?item.title:(item.title?item.title+' — ':'')+file.name.replace(/\.pdf$/iu,''),file})));
       const packageId=crypto.randomUUID();
       for(const [index,item] of uploads.entries()){

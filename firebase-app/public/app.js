@@ -4,7 +4,7 @@ import {getFirestore,connectFirestoreEmulator,collection,query,where,getDocs,doc
 import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
 import {getStorage,connectStorageEmulator} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 import {production} from '/config.js';
-import {adminWorkspace} from '/admin.js?v=summary-packages2';
+import {adminWorkspace} from '/admin.js?v=summary-packages3';
 import {groupSubjects,normalize,studyWorkspace} from '/study.js?v=planner9';
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 const main=document.querySelector('#main'), theme=document.querySelector('#theme');

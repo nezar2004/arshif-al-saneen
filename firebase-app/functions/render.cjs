@@ -11,7 +11,7 @@ const app=express();
 app.disable('x-powered-by');
 app.set('trust proxy',1);
 app.get('/healthz',(_req,res)=>res.json({ok:true}));
-const parse=express.json({limit:'15mb'});
+const parse=express.json({limit:'30mb'});
 for(const name of ['accounts','management','library','community','reminders','announcements']){
   app.post('/api/'+name,parse,(req,res)=>handlers[name](req,res));
 }
