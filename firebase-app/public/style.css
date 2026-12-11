@@ -115,3 +115,23 @@
 .plan-progress{border:1px solid #b9cde3;background:#e5f2ff;color:#164374}
 .plan-board::after{content:'كل مربع مادة قابل للضغط — اضغط مرة لتحديد المادة كمُنجزة';position:absolute;z-index:4;left:42px;bottom:18px;padding:6px 12px;border-radius:999px;background:#ffffffd9;color:#23415e;font-size:.8rem;font-weight:700;direction:rtl;box-shadow:0 2px 8px #193d621c}
 @media(max-width:780px){.plan-board{height:1000px}.plan-board-title{left:270px;width:720px;font-size:1.6rem}.plan-brand{font-size:1.8rem}.plan-course{width:190px}.plan-column-label{width:190px}}
+
+/* Interactive curriculum cards adapted from the user's CIS 2025 planner. */
+.interactive-plan{direction:rtl;background:#eaf1fa;color:#0d1f3c;border:1px solid #c9d6ea;border-radius:14px;padding:14px;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif}
+.interactive-plan-intro{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:11px 13px;border-radius:10px;background:#123a7a;color:#fff;font-size:.9rem}
+.interactive-plan-intro span{font-size:.78rem;opacity:.88}
+.interactive-plan-group-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 9px;padding:0 3px 7px;border-bottom:2px solid #c9d6ea;color:#123a7a;font-size:1.05rem}
+.interactive-plan-group-title small{color:#5b6b85;font-size:.78rem;font-weight:500}
+.interactive-plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px}
+.interactive-course{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:stretch;padding:0;border:1.5px solid #c9d6ea;border-radius:9px;background:#fff;color:#0d1f3c;text-align:right;direction:rtl;overflow:hidden;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s,opacity .15s}
+.interactive-course-code{grid-column:1;grid-row:1 / 4;display:flex;align-items:center;justify-content:center;padding:6px 4px;background:#123a7a;color:#fff;font-size:.78rem;font-weight:800;direction:ltr;line-height:1.15}
+.interactive-course.required .interactive-course-code{background:#c8202a}
+.interactive-course-title{grid-column:2;padding:8px 9px 1px;font-size:.88rem;font-weight:800;line-height:1.3}
+.interactive-course-meta{grid-column:2;padding:0 9px 8px;color:#5b6b85;font-size:.7rem;line-height:1.35}
+.interactive-course:not(:disabled):hover,.interactive-course:not(:disabled):focus-visible{transform:translateY(-2px);border-color:#123a7a;box-shadow:0 5px 14px #123a7a2b;outline:none}
+.interactive-course.locked{opacity:.45;cursor:not-allowed}
+.interactive-course.done{border:2px solid #1d8a4e;background:#e2f6e9;color:#105e36}
+.interactive-course.done .interactive-course-code{background:#1d8a4e}
+.interactive-course.done .interactive-course-title::after{content:' ✓';color:#1d8a4e;font-weight:900}
+.interactive-course.done .interactive-course-meta{color:#1d8a4e}
+@media(max-width:650px){.interactive-plan{padding:9px}.interactive-plan-intro{align-items:flex-start;flex-direction:column}.interactive-plan-grid{grid-template-columns:1fr}.interactive-course{grid-template-columns:80px minmax(0,1fr)}}

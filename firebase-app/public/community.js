@@ -58,6 +58,37 @@ const treePlans={
     ['اختياري وتخرج',[course('CSE 380','التدقيق في الأمن السيبراني'),course('CSE 430','أمن الحوسبة السحابية'),course('CSE 433','الاستجابة للحوادث'),course('CSE 440','علم التشفير'),course('CSE 460','تحليل البرمجيات الخبيثة'),course('CSE 480','مختبر أمن المعلومات'),course('CSE 498','تدريب عملي'),course('CSE 499','مشروع تخرج')]]
   ]}
 };
+// The CIS plan supplied by the user is kept as structured data so it can use
+// the same interactive experience as every other major, while still keeping
+// its exact course groups, prerequisites, elective-hour targets, and course
+// hours from the standalone HTML file.
+const cisInteractivePlan={
+  groups:{
+    core:{label:'المتطلبات الإجبارية',limit:0},
+    g1:{label:'المجموعة الأولى',limit:9},
+    g2:{label:'المجموعة الثانية',limit:3},
+    g3:{label:'المجموعة الثالثة',limit:3}
+  },
+  courses:[
+    ['CS111','CS 111','البرمجة بلغة مختارة',3,[],'core',true],['CS111L','CS 111L','مقدمة البرمجة بلغة مختارة (مختبر)',3,['CS111'],'core',true],['CS210','CS 210','البرمجة الكائنية',3,['CS111'],'core',false],['CS210L','CS 210L','مختبر البرمجة الكائنية',1,['CS111'],'core',false],['CIS120','CIS 120','مقدمة في نظم المعلومات والبرمجة',3,[],'core',true],['CYS230','CYS 230','مبادئ الأمن السيبراني',3,['CS111'],'core',false],['CS253','CS 253','تراكيب البيانات والخوارزميات',3,['CS210'],'core',false],['CS310','CS 310','برمجة متقدمة',3,['CS210'],'core',false],['DA202','DA 202','أساسيات الذكاء الاصطناعي',3,['CS210'],'core',false],['CIS240','CIS 240','مدخل إلى هندسة البرمجيات',3,['CIS120'],'core',false],['CIS214','CIS 214','البرمجة المرئية',3,['CIS120'],'core',false],['CIS260','CIS 260','نظم قواعد البيانات',3,['CIS120'],'core',true],['CS332','CS 332','أساسيات البيانات والشبكات',3,['CYS230'],'core',false],['CS332L','CS 332L','مختبر تواصل البيانات والشبكات',1,['CS332'],'core',false],['CIS382','CIS 382','الحوسبة السحابية',3,['CIS260','CS332'],'core',false],['CIS467A','CIS 467A','تنقيب البيانات',3,['CS253'],'core',false],['CIS464','CIS 464','نظم استرجاع المعلومات',3,['CS253'],'core',false],['DA350','DA 350','التعلم الآلي والشبكات العصبية',3,['DA202'],'core',false],['CIS340','CIS 340','نمذجة وتصميم الكائنات',3,['CIS240'],'core',false],['CIS342','CIS 342','تحليل وتصميم النظم',3,['CIS240'],'core',false],['CIS340L','CIS 340L','مختبر التحليل والتصميم الكائني',1,['CIS340'],'core',false],['CIS440','CIS 440','اختبار البرمجيات والتحقق منها',3,['CIS340L'],'core',false],['CIS467L','CIS 467L','أمن معلومات وتشفير',3,['CIS467A'],'core',false],['MATH101','MATH 101','تفاضل وتكامل (1)',3,[],'core',true],['CS142','CS 142','هياكل متقطعة',3,['MATH101'],'core',false],['CIS260L','CIS 260L','تمنيع نظم قواعد البيانات',3,['CIS260'],'core',false],['BIT364','BIT 364','تخطيط وإدارة المشاريع',3,['CIS260'],'core',false],['BIT381','BIT 381','تطوير تطبيقات الإنترنت (1)',3,['CIS260'],'core',true],['CIS460','CIS 460','تطبيقات البيانات الضخمة',3,['CIS260'],'core',false],['CIS360','CIS 360','تطبيقات ومعالجة الإدراك',3,['CIS260'],'core',false],['CIS367','CIS 367','مستودعات البيانات',3,['CIS260'],'core',false],['CIS265','CIS 265','إدارة نظم قواعد البيانات',3,['CIS260'],'core',false],['STAT111','STAT 111','مبادئ الإحصاءات (1)',3,[],'core',true],['CIS498','CIS 498','التدريب العملي',3,['#90'],'core',false],['CIS499','CIS 499','مشروع التخرج',3,['#90'],'core',false],['CIS210','CIS 210','علم المعلومات الصحية',3,['CIS120'],'g1',false],['CIS235','CIS 235','نظم الرعاية الصحية',3,['CIS120'],'g1',false],['CIS375','CIS 375','الذكاء الاصطناعي',3,['DA202'],'g1',false],['CIS481','CIS 481','تطوير نظم معلومات الرعاية الصحية',3,['CIS360'],'g1',false],['CIS492','CIS 492','معلومات دلالية',3,['CIS360'],'g1',false],['CIS369','CIS 369','هندسة نظم المعلومات',3,['CIS360'],'g1',false],['CIS370','CIS 370','النظم الذكية وإدارة المعرفة',3,['CS210','CS332'],'g1',false],['CIS443','CIS 443','رؤية وجودة معلومات الرعاية',3,['CS210','CS332'],'g1',false],['CIS480','CIS 480','تطبيقات في التعلم العميق',3,['CS332','BIT381'],'g1',false],['CIS227','CIS 227','الاتصال بين الإنسان والحاسوب',3,['CS210L'],'g1',false],['CIS241','CIS 241','لغات البرمجة',3,['CIS375'],'g1',false],['CIS497','CIS 497','شهادة رقمية',3,[],'g1',false],['CIS256','CIS 256','تحليلات الطاقات',3,['CS253'],'g1',false],['CIS441','CIS 441','توثيق جودة البرمجيات',3,['CIS440'],'g1',false],['CIS472','CIS 472','تنقيب البيانات التطبيقية',3,['CIS467A'],'g1',false],['CIS411','CIS 411','برمجة تطبيقات الهواتف الذكية',3,[],'g2',false],['CIS281','CIS 281','نظم الوسائط المتعددة',3,[],'g2',false],['BIT222','BIT 222','قواعد بيانات متقدمة',3,[],'g2',false],['BIT481','BIT 481','تطوير تطبيقات الإنترنت (2)',3,['BIT381'],'g2',false],['MKT310','MKT 310','ذكاء الأعمال',3,[],'g2',false],['BA101','BA 101','مبادئ الإدارة',3,[],'g2',false],['MATH241','MATH 241','جبر خطي (1)',3,['MATH101'],'g3',false],['MATH332','MATH 332','نظم عددي (1)',3,['CS142'],'g3',false],['STAT101','STAT 101','مبادئ الإحصاء (1)',3,[],'g3',false]
+  ]
+};
+const normalizePlanCode=value=>String(value||'').replace(/\s+/g,'').toUpperCase();
+const planPrereqs=value=>[...(String(value||'').matchAll(/[A-Z]{2,5}\s?\d{3}[A-Z]?/gi))].map(match=>normalizePlanCode(match[0]));
+const interactivePlanData=major=>{
+  if(major==='CIS'){
+    return {
+      groups:cisInteractivePlan.groups,
+      courses:cisInteractivePlan.courses.map(([id,code,name,hours,prereqs,group,collegeReq])=>({id,code,name,hours,prereqs,group,collegeReq}))
+    };
+  }
+  const map=treePlans[major]||treePlans.DA, groups={}, courses=[];
+  map.columns.forEach(([label,items],stage)=>{
+    const group='stage'+stage;groups[group]={label,limit:0};
+    items.forEach(item=>courses.push({id:normalizePlanCode(item.code),code:item.code,name:item.name,hours:item.hours||(/مختبر|lab/i.test(item.name)?1:3),prereqs:planPrereqs(item.prereq),group,collegeReq:stage===0}));
+  });
+  return {groups,courses};
+};
 const formatDate=value=>new Intl.DateTimeFormat('ar-JO',{dateStyle:'medium',timeStyle:'short'}).format(value);
 const decode=base64=>Uint8Array.from(atob(base64),x=>x.charCodeAt(0));
 export async function encodeFile(file){
@@ -309,8 +340,10 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
     legend.append(node('strong','دليل الخطة'),node('span','إجباري',{class:'legend-required'}),node('span','اختياري',{class:'legend-elective'}),node('span','مادة منجزة',{class:'legend-done'}));
     board.append(svg,brand,title,legend);shell.append(board);
     const status=node('p','',{class:'status','role':'status','aria-live':'polite'});
+    const interactiveBody=node('div','',{class:'interactive-plan'});
     actions.append(open);
-    box.append(select,heading,note,actions,progress,shell,status);
+    shell.hidden=true;
+    box.append(select,heading,note,actions,progress,shell,interactiveBody,status);
     let request=0;
     const svgPath=(d,color,kind='blue')=>{
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width','4');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.setAttribute('marker-end','url(#plan-arrow-'+kind+')');lineGroup.append(path);
@@ -320,7 +353,57 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       const color=kind==='red'?'#d92e23':'#1168c9';
       svgPath(`M ${sx} ${source.y} C ${mid} ${source.y}, ${mid} ${target.y}, ${tx} ${target.y}`,color,kind);
     };
+    const showInteractive=async()=>{
+      const sequence=++request,major=select.value,plan=officialPlans[major],curriculum=interactivePlanData(major);
+      heading.textContent=plan.label+' · الخطة الرسمية '+plan.year;open.href=plan.url;status.textContent='';status.dataset.error='false';
+      let data;
+      try{data=await plannerRequest();}catch{data={plan:null};}
+      if(sequence!==request)return;
+      const raw=data.plan?.major===major?data.plan.completed||[]:[],rawDone=new Set(raw.map(normalizePlanCode));
+      const courses=curriculum.courses,byId=new Map(courses.map(course=>[course.id,course]));
+      const done=new Set(courses.filter(course=>rawDone.has(course.id)||rawDone.has(normalizePlanCode(course.code))).map(course=>course.id));
+      const groupValues=Object.values(curriculum.groups),allHours=groupValues.some(group=>group.limit>0)?courses.filter(course=>course.group==='core').reduce((sum,course)=>sum+course.hours,0)+groupValues.reduce((sum,group)=>sum+group.limit,0):courses.reduce((sum,course)=>sum+course.hours,0);
+      const hoursDone=()=>[...done].reduce((sum,id)=>sum+(byId.get(id)?.hours||0),0);
+      const canUnlock=course=>course.prereqs.every(prereq=>prereq.startsWith('#')?hoursDone()>=Number(prereq.slice(1)):(!byId.has(prereq)||done.has(prereq)));
+      const update=()=>{
+        const doneHours=hoursDone(),percent=allHours?Math.round(Math.min(100,doneHours/allHours*100)):0;
+        progressText.textContent=`نسبة الإنجاز: ${percent}% · الساعات: ${doneHours} من ${allHours} · المواد: ${done.size} من ${courses.length}`;
+        progressBar.setAttribute('aria-valuenow',String(percent));progressFill.style.width=percent+'%';
+      };
+      const render=()=>{
+        interactiveBody.replaceChildren();
+        const intro=node('div','',{class:'interactive-plan-intro'});
+        intro.append(node('strong','سنوات IT · الخطة التفاعلية'),node('span','الأحمر متطلب كلية · الأزرق متطلب قسم · الأخضر مادة منجزة'));
+        interactiveBody.append(intro);
+        for(const [groupId,group] of Object.entries(curriculum.groups)){
+          const headingRow=node('h5','',{class:'interactive-plan-group-title'}),groupDone=[...done].filter(id=>byId.get(id)?.group===groupId),groupHours=groupDone.reduce((sum,id)=>sum+(byId.get(id)?.hours||0),0);
+          headingRow.append(node('span',group.label));
+          if(group.limit)headingRow.append(node('small',`اختر ${group.limit} ساعات · منجز ${Math.min(groupHours,group.limit)}`));
+          interactiveBody.append(headingRow);
+          const grid=node('div','',{class:'interactive-plan-grid'});
+          courses.filter(course=>course.group===groupId).forEach(course=>{
+            const isDone=done.has(course.id),available=isDone||canUnlock(course),prereqText=course.prereqs.map(prereq=>prereq.startsWith('#')?'إنجاز '+prereq.slice(1)+' ساعة':(byId.get(prereq)?.code||prereq)).join('، '),button=node('button','',{type:'button',class:'interactive-course '+(course.collegeReq?'required ':'')+(isDone?'done':available?'':'locked'),'aria-pressed':String(isDone),'aria-label':course.code+' — '+course.name,title:prereqText?'المتطلبات السابقة: '+prereqText:'اضغط لتحديد المادة كمُنجزة'});
+            button.disabled=!available;
+            button.append(node('span',course.code,{class:'interactive-course-code'}),node('span',course.name,{class:'interactive-course-title'}),node('span',course.hours+' ساعات'+(prereqText?' · يتطلب: '+prereqText:''),{class:'interactive-course-meta'}));
+            button.onclick=async()=>{
+              if(button.disabled)return;
+              if(done.has(course.id))done.delete(course.id);else done.add(course.id);
+              render();update();status.textContent='جارٍ حفظ التحديد…';
+              try{await plannerSave({op:'savePlan',major,completed:[...done]});status.textContent='تم حفظ المواد المنجزة وتحديث نسبة الإنجاز.';}
+              catch{status.dataset.error='true';status.textContent='تعذّر حفظ التحديد.';}
+            };
+            grid.append(button);
+          });
+          interactiveBody.append(grid);
+        }
+        update();
+      };
+      render();
+    };
     const show=async()=>{
+      await showInteractive();
+      return;
+      /* Legacy SVG renderer retained below for rollback compatibility. */
       const sequence=++request;
       const plan=officialPlans[select.value];
       const map=treePlans[select.value]||treePlans.DA;
