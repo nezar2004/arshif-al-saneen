@@ -8,7 +8,7 @@ initializeApp(credential?{credential:cert(JSON.parse(credential))}:undefined);
 const db=getFirestore(), auth=getAuth();
 const activeStudentCache=new Map();
 let libraryCatalogCache=null,libraryCatalogPromise=null;
-const quotaExceeded=error=>Number(error?.code)===8||/quota exceeded/i.test(String(error?.details??error?.message??''));
+const quotaExceeded=error=>Number(error?.code)===8||/quota exceeded|resource_exhausted/i.test(`${error?.details??''} ${error?.message??''} ${String(error)}`);
 const invalid=message=>{ throw new HttpsError('invalid-argument',message); };
 const generic='الرقم الجامعي أو كلمة المرور غير صحيحة.';
 const numberOf=value=>{
