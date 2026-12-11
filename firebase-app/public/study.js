@@ -244,5 +244,5 @@ export async function studyWorkspace({main,user,db,materials,favoriteSubjects,li
     dialog.showModal();load(0);
   }
   render();
-  communityPanel({main,user,db,community,reminderRequest:reminders,node,names,alarmNav:tabs,alarmArea});
+  communityPanel({main,user,db,community,reminderRequest:reminders,node,names,alarmNav:tabs,alarmArea,before:section});
 }

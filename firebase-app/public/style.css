@@ -55,6 +55,7 @@
 .plan-stage:not(:last-child)::after{content:'→';position:absolute;inset-inline-end:-14px;top:50%;z-index:2;color:var(--primary);font-size:1.3rem;font-weight:800}
 .plan-stage h4{margin:0 0 5px;color:var(--primary)}
 .plan-node{display:block;padding:7px 8px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-weight:700;font-size:.9rem;text-align:center}
+.official-plan{display:grid;gap:12px}.official-plan h4{margin:4px 0 0;color:var(--primary);font-size:1.1rem}.official-plan .study-actions{margin:0}.official-plan .study-actions a{display:inline-flex;align-items:center;min-height:44px;padding:7px 14px;border:1px solid var(--line);border-radius:10px;background:var(--primary);color:var(--surface);font-weight:700;text-decoration:none}.official-plan .study-actions a:hover{background:var(--brand);color:var(--page)}.plan-frame{width:100%;height:min(76vh,760px);min-height:480px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .study-section .subject-card{font-size:1rem;display:grid;gap:8px}
 .study-section button.wrong{border-color:var(--error);color:var(--error)}
 .study-card[data-section] .study-actions button:not(.primary):hover{background:color-mix(in srgb,var(--card-text) 14%,transparent)}
@@ -79,3 +80,11 @@
   .cover .candidate-art img{width:170px;height:226px;object-fit:cover;object-position:center top;border-radius:16px;border:2px solid #e8c77a;padding:3px;background:#17151f;box-shadow:0 18px 32px #160d2f88,0 0 0 1px #f7e7bf33}
   .cover .candidate-message{width:min(100%,360px);margin:0 auto}
 }
+
+.faculty-card{display:grid;gap:8px;font-size:1rem}
+.faculty-card>img{width:72px;height:72px;object-fit:cover;border-radius:50%;border:1px solid var(--line);background:var(--wash)}
+.faculty-card>strong{font-size:1.08rem}
+.faculty-meta{color:var(--muted);font-size:.92rem;line-height:1.5}
+.faculty-contact{display:grid;gap:4px;margin-top:4px;font-size:.9rem}
+.faculty-contact small{color:var(--muted);line-height:1.45}
+.faculty-contact a{overflow-wrap:anywhere}
