@@ -59,10 +59,11 @@ function controls(node){
   }
   return {button,field,select,form};
 }
-export function communityPanel({main,user,db,community,reminderRequest,node,names,alarmNav,alarmArea}){
+export function communityPanel({main,user,db,community,reminderRequest,node,names,alarmNav,alarmArea,before}){
   const c=controls(node), wrapper=node('section','',{class:'study-section'});
   const nav=node('nav','',{'aria-label':'أدوات الطالب'}), pane=node('section','',{class:'admin-card',hidden:''});
-  wrapper.append(node('h2','أدوات الدراسة'),nav,pane);main.append(wrapper);
+  wrapper.append(node('h2','أدوات الدراسة'),nav,pane);
+  if(before?.parentNode)before.parentNode.insertBefore(wrapper,before);else main.append(wrapper);
   const reminders=collection(db,'students',user.uid,'reminders');
   let activePanel='';
   const tab=(id,title,render)=>{
