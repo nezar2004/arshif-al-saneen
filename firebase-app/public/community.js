@@ -522,19 +522,40 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       if(activePanel!=='summaries'||!content.isConnected)return;
       content.replaceChildren();
       if(!items.length)content.append(node('p','لا توجد ملخصات منشورة حاليًا.',{class:'muted'}));
+      const subjectGroups=new Map();
       for(const item of items){
-        const line=node('div','',{class:'admin-row'});
-        const download=c.button('تحميل PDF',async()=>{
-          download.disabled=true;
-          try{
-            const response=await community({action:'summaryFile',id:item.id});
-            const url=URL.createObjectURL(new Blob([decode(response.content)],{type:'application/pdf'}));
-            const a=node('a','',{href:url,download:item.title+'.pdf'});document.body.append(a);a.click();a.remove();
-            setTimeout(()=>URL.revokeObjectURL(url),2000);
-          }catch(error){line.append(node('p',error.message,{class:'status','data-error':'true'}));}
-          finally{download.disabled=false;}
-        });
-        line.append(node('span',item.title+(item.subjectName?' · '+item.subjectName:(names.has(item.subject)?' · '+names.get(item.subject):''))),download);content.append(line);
+        const subjectName=item.subjectName||names.get(item.subject)||'مواد أخرى';
+        if(!subjectGroups.has(subjectName))subjectGroups.set(subjectName,new Map());
+        const packages=subjectGroups.get(subjectName),key=item.packageId||'single-'+item.id;
+        if(!packages.has(key))packages.set(key,{title:item.packageTitle||'ملخصات المادة',items:[]});
+        packages.get(key).items.push(item);
+      }
+      for(const [subjectName,packages] of subjectGroups){
+        const subjectBox=node('details','',{class:'subject-sections',open:''});
+        subjectBox.append(node('summary',subjectName));
+        const packageList=node('div','',{class:'summary-package-list'});
+        for(const packageGroup of packages.values()){
+          const groupProps={class:'summary-package'};
+          if(packages.size===1&&packageGroup.items.length>1)groupProps.open='';
+          const groupBox=node('details','',groupProps);
+          groupBox.append(node('summary',packageGroup.title+' · '+packageGroup.items.length+' ملف'));
+          for(const item of packageGroup.items){
+            const line=node('div','',{class:'admin-row'});
+            const download=c.button('تحميل PDF',async()=>{
+              download.disabled=true;
+              try{
+                const response=await community({action:'summaryFile',id:item.id});
+                const url=URL.createObjectURL(new Blob([decode(response.content)],{type:'application/pdf'}));
+                const a=node('a','',{href:url,download:item.title+'.pdf'});document.body.append(a);a.click();a.remove();
+                setTimeout(()=>URL.revokeObjectURL(url),2000);
+              }catch(error){line.append(node('p',error.message,{class:'status','data-error':'true'}));}
+              finally{download.disabled=false;}
+            });
+            line.append(node('span',item.title),download);groupBox.append(line);
+          }
+          packageList.append(groupBox);
+        }
+        subjectBox.append(packageList);content.append(subjectBox);
       }
     }catch{content.textContent='تعذّر تحميل الملخصات.';}
   });

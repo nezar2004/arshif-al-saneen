@@ -265,21 +265,74 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
   }
   async function review(){
     const [inbox,subjects]=await Promise.all([community({action:'inbox'}),list('subjects')]);
-    const summary=card('ملخصات المحاضرات'),form=node('form');
-    field(form,'عنوان الملخص','title',{maxlength:140});
-    select(form,'المادة','subject',subjects.filter(s=>s.active).map(s=>[s.id,s.name]));
-    field(form,'ملف PDF','file',{type:'file',accept:'application/pdf,.pdf'});
-    submit(form,'حفظ كمسودة',async data=>{
-      if(!(data.file instanceof File)||!data.file.size||data.file.size>5*1024*1024)throw new Error('اختر ملف PDF حتى ٥ ميغابايت.');
-      await community({action:'summaryUpload',title:data.title,subject:data.subject,file:await encodeFile(data.file)});
-      await show('review','تم رفع الملخص كمسودة.');
+    const activeSubjects=subjects.filter(s=>s.active),summary=card('باكدجات ملخصات المحاضرات'),form=node('form');
+    field(form,'اسم الباكدج','packageTitle',{maxlength:140,placeholder:'مثال: ملخصات مواد الفصل الأول'});
+    const packageRows=node('div','',{class:'summary-package-editor'});
+    const addRow=node('button','إضافة مادة وملف',{type:'button',class:'summary-add-row'});
+    const progress=node('p','',{role:'status','aria-live':'polite',class:'muted'});
+    const makeRow=()=>{
+      const item=node('div','',{class:'summary-package-row'});
+      const subjectWrap=node('label','المادة'),subject=node('select','',{required:'',name:'packageSubject'});
+      subject.append(node('option','اختر مادة',{value:''}));
+      activeSubjects.forEach(entry=>subject.append(node('option',entry.name,{value:entry.id})));
+      subjectWrap.append(subject);
+      const titleWrap=node('label','عنوان الملخص'),title=node('input','',{required:'',name:'packageItemTitle',maxlength:'140',placeholder:'مثال: المحاضرة الأولى'});
+      titleWrap.append(title);
+      const fileWrap=node('label','ملف PDF'),file=node('input','',{required:'',name:'packageFile',type:'file',accept:'application/pdf,.pdf'});
+      fileWrap.append(file);
+      const remove=node('button','حذف',{type:'button',class:'summary-remove-row'});
+      remove.onclick=()=>{if(packageRows.children.length>1)item.remove();};
+      item.append(subjectWrap,titleWrap,fileWrap,remove);packageRows.append(item);
+    };
+    addRow.onclick=makeRow;makeRow();
+    form.append(packageRows,addRow,node('p','يمكنك جمع ملخصات عدة مواد في باكدج واحد، وسيبقى لكل مادة قسم مستقل.',{class:'muted'}));
+    submit(form,'حفظ الباكدج كمسودات',async data=>{
+      const packageTitle=String(data.packageTitle||'').trim(),items=Array.from(packageRows.children).map(item=>({
+        subject:item.querySelector('[name=packageSubject]').value,
+        title:item.querySelector('[name=packageItemTitle]').value.trim(),
+        file:item.querySelector('[name=packageFile]').files?.[0]
+      }));
+      if(!packageTitle)throw new Error('اكتب اسم الباكدج.');
+      if(!items.length)throw new Error('أضف مادة واحدة على الأقل.');
+      if(items.length>20)throw new Error('يمكن أن يحتوي الباكدج على ٢٠ ملفًا كحد أقصى.');
+      if(items.some(item=>!item.subject||!item.title||!(item.file instanceof File)))throw new Error('أكمل المادة والعنوان وملف PDF لكل صف.');
+      if(items.some(item=>item.file.type!=='application/pdf'||item.file.size<1||item.file.size>5*1024*1024))throw new Error('كل ملف يجب أن يكون PDF وبحجم لا يتجاوز ٥ ميغابايت.');
+      const packageId=crypto.randomUUID();
+      for(const [index,item] of items.entries()){
+        progress.textContent='جارٍ رفع الملف '+(index+1)+' من '+items.length+'…';
+        await community({action:'summaryUpload',packageId,packageTitle,title:item.title,subject:item.subject,file:await encodeFile(item.file)});
+      }
+      await show('review','تم حفظ الباكدج كمسودات.');
     },report);
-    summary.append(form);
+    summary.append(form,progress);
+    const groups=new Map();
     for(const item of inbox.queues.summaries){
-      summary.append(row(item.title+' · '+(item.status==='published'?'منشور':'مسودة'),button(item.status==='published'?'إلغاء النشر':'نشر',async()=>{
-        await community({action:'summaryReview',id:item.id,status:item.status==='published'?'draft':'published'});
-        await show('review','تم تحديث حالة الملخص.');
-      })));
+      const key=item.packageId||'legacy-'+item.id;
+      let group=groups.get(key);
+      if(!group){group={title:item.packageTitle||'ملخص منفرد',items:[]};groups.set(key,group);}
+      group.items.push(item);
+    }
+    if(!groups.size)summary.append(node('p','لا توجد ملخصات مرفوعة بعد.',{class:'muted'}));
+    for(const group of groups.values()){
+      const packageBox=node('details','',{class:'summary-package',open:''});
+      packageBox.append(node('summary',group.title+' · '+group.items.length+' ملف'));
+      const bySubject=new Map();
+      for(const item of group.items){
+        const key=item.subject||'unknown';
+        if(!bySubject.has(key))bySubject.set(key,[]);
+        bySubject.get(key).push(item);
+      }
+      for(const [subjectId,items] of bySubject){
+        const subjectName=activeSubjects.find(subject=>subject.id===subjectId)?.name||items[0].subjectName||'مادة غير معروفة';
+        const subjectBox=node('section','',{class:'summary-subject-group'});
+        subjectBox.append(node('h3',subjectName));
+        items.forEach(item=>subjectBox.append(row(item.title+' · '+(item.status==='published'?'منشور':'مسودة'),button(item.status==='published'?'إلغاء النشر':'نشر',async()=>{
+          await community({action:'summaryReview',id:item.id,status:item.status==='published'?'draft':'published'});
+          await show('review','تم تحديث حالة الملخص.');
+        }))));
+        packageBox.append(subjectBox);
+      }
+      summary.append(packageBox);
     }
     const totals=card('الأكثر طلبًا');
     if(!inbox.totals.length)totals.append(node('p','لا توجد طلبات بعد.'));

@@ -482,16 +482,16 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
       return {queues:Object.fromEntries(queueKinds.map((k,i)=>[k,packed(items[i]).map(({path,...row})=>row)])),totals:packed(totals)};
     }
     if(data.action==='summaryUpload'){
-      const title=text(data.title,140),subject=text(data.subject,80);
+      const title=text(data.title,140),subject=text(data.subject,80),packageId=text(data.packageId,80),packageTitle=text(data.packageTitle,140);
       const subjectDoc=/^[a-zA-Z0-9_-]{1,80}$/.test(subject)&&await db.doc('subjects/'+subject).get();
-      if(!title||subjectDoc?.data()?.active!==true||typeof data.file!=='string'||data.file.length>7_000_000||!/^[a-zA-Z0-9+/]+={0,2}$/.test(data.file))
+      if(!title||subjectDoc?.data()?.active!==true||typeof data.file!=='string'||data.file.length>7_000_000||!/^[a-zA-Z0-9+/]+={0,2}$/.test(data.file)||packageId&&!/^[a-zA-Z0-9_-]{1,80}$/.test(packageId))
         invalid('أدخل عنوانًا واختر مادة نشطة وملف PDF حتى ٥ ميغابايت.');
       const file=Buffer.from(data.file,'base64');
       if(file.length>5*1024*1024||file.subarray(0,5).toString()!=='%PDF-')invalid('ملف PDF غير صالح.');
       const ref=db.collection('summaries').doc(), path='lecture-summaries/'+ref.id+'.pdf';
       const object=bucket().file(path);
       await object.save(file,{contentType:'application/pdf',resumable:false});
-      try{await ref.create({title,subject,path,status:'draft',createdAt:Timestamp.now(),author:uid});}
+      try{await ref.create({title,subject,path,packageId:packageId||null,packageTitle:packageTitle||null,status:'draft',createdAt:Timestamp.now(),author:uid});}
       catch(error){await object.delete({ignoreNotFound:true});throw error;}
       return {ok:true};
     }
@@ -590,7 +590,7 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
     ]);
     const subjectNames=new Map(subjectSnap.docs.map(doc=>[doc.id,doc.data().name||'']));
     const items=packed(summarySnap)
-      .map(({id,title,subject,createdAt})=>({id,title,subject,subjectName:subjectNames.get(subject)||'',createdAt}))
+      .map(({id,title,subject,packageId,packageTitle,createdAt})=>({id,title,subject,packageId:packageId||'',packageTitle:packageTitle||'',subjectName:subjectNames.get(subject)||'',createdAt}))
       .filter(item=>item.subjectName)
       .sort((a,b)=>b.createdAt-a.createdAt);
     return {items};
