@@ -1,17 +1,5 @@
 import {collection,onSnapshot} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {faculty} from '/faculty.js?v=planner1';
-const questionBank=[
-  {q:'أي هجوم بالذكاء الاصطناعي ينشئ وسائط مزيفة شديدة الواقعية؟',o:['Adversarial AI','AI Social Engineering','Dark AI','Deepfake'],a:3,e:'الـ Deepfake يركّب صورة أو صوتًا أو فيديو مزيفًا بشكل واقعي.'},
-  {q:'أي هجوم قد يؤدي إلى انهيار النظام أو تصعيد الصلاحيات؟',o:['Phishing','Buffer overflow','Credential stuffing','SQL injection'],a:1,e:'تجاوز سعة الذاكرة قد يغيّر مسار التنفيذ ويؤدي إلى تصعيد الصلاحيات.'},
-  {q:'استعادة البيانات من النسخ الاحتياطية بعد هجوم فدية مثال على:',o:['Preventative Control','Corrective Control','Detective Control','Recovery Control'],a:3,e:'ضابط الاستعادة يعيد الخدمة والبيانات بعد وقوع الحادث.'},
-  {q:'أي خيار يمثل هجومًا نشطًا؟',o:['Traffic analysis','Packet observation','Credential monitoring','Modification to the data'],a:3,e:'الهجوم النشط يغيّر البيانات أو يؤثر في الخدمة.'},
-  {q:'ما الخاصية التي تصف الهجوم السلبي؟',o:['Observation without changing the data','Data alteration','Service disruption','Resource exhaustion'],a:0,e:'الهجوم السلبي يراقب المعلومات دون تعديلها.'},
-  {q:'فحص أن تكون علامة الطالب بين 0 و100 يسمى:',o:['Consistency validation','Data size validation','Format validation','Range validation'],a:3,e:'التحقق من الحدود الدنيا والعليا هو Range validation.'},
-  {q:'أي هجوم يستخدم كلمة مرور شائعة واحدة ضد حسابات متعددة؟',o:['Credential stuffing','Brute force','Dictionary attack','Password spraying'],a:3,e:'Password spraying يجرّب كلمة شائعة واحدة على حسابات كثيرة.'},
-  {q:'الميزة الأساسية لإخفاء المعلومات (Steganography) مقارنة بالتشفير هي أن:',o:['الرسالة لا تجذب الانتباه لأنها مخفية داخل ملف آخر','تستخدم خوارزميات رياضية أقوى','لا تحتاج مفتاحًا لفك التشفير','تعمل فقط مع الملفات الصوتية'],a:0,e:'الرسالة تكون مخفية داخل وسيط ظاهر بدل أن تبدو كنص مشفّر.'},
-  {q:'تحويل plaintext إلى ciphertext يسمى:',o:['Unscrambling','Deciphering','Restoring plaintext','Enciphering or encryption'],a:3,e:'التشفير هو تحويل النص الصريح إلى نص مشفّر.'},
-  {q:'أي تقنية تستبدل البيانات الحساسة بقيم وهمية واقعية من جدول محدد؟',o:['Shuffling','Substitution','Encryption','Hashing'],a:1,e:'Substitution تستبدل القيمة بقيمة أخرى محافظة على شكل البيانات.'}
-];
 const planData={
   DA:[['المتطلبات',['STAT 101','MATH 101','MATH 241','CS 142']],['الأساسيات',['DA 201','DA 202','DA 210','DA 220','DA 240','DA 253']],['التخصص',['DA 330','DA 340','DA 350','DA 360','DA 370','DA 380']],['الاختيارية والتخرج',['DA 450','DA 460','DA 470','DA 480','DA 498','DA 499']]],
   DRG:[['المتطلبات',['MATH 101','CS 142','CS 130','CS 111']],['الأساسيات',['DRG 201','DRG 202','DRG 210','DRG 220','DRG 253']],['التخصص',['DRG 302','DRG 310','DRG 330','DRG 350','DRG 360','DRG 420']],['الاختيارية والتخرج',['DRG 430','DRG 440','DRG 450','DRG 460','DRG 492','DRG 498','DRG 499']]],
@@ -241,16 +229,6 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       grades.forEach(row=>{const line=node('div','',{class:'admin-row'});line.append(node('span',(row.code?row.code+' · ':'')+row.subject+' · '+row.grade+'/100 · '+row.hours+' ساعات · '+row.term),c.button('حذف',async()=>{await plannerSave({op:'deleteGrade',id:row.id});await draw();}));content.append(line);});
     }
     draw().catch(()=>content.append(node('p','تعذّر تحميل العلامات.',{class:'status','data-error':'true'})));
-  });
-  tab('question-bank','بنك الأسئلة',()=>{
-    clearPlannerTimer();let index=0,score=0,answered=false;const area=node('div');pane.append(area);
-    function draw(){
-      const item=questionBank[index];answered=false;area.replaceChildren();
-      const progress=node('p','السؤال '+(index+1)+' من '+questionBank.length+' · النتيجة '+score,{class:'muted'}),card=node('article','',{class:'discussion-item'});card.append(node('h3',item.q));
-      const options=node('div','',{class:'study-actions'});item.o.forEach((choice,n)=>{const button=c.button(choice,()=>{if(answered)return;answered=true;button.classList.add(n===item.a?'primary':'wrong');if(n===item.a)score++;feedback.textContent=(n===item.a?'إجابة صحيحة. ':'إجابة غير صحيحة. ')+item.e;progress.textContent='السؤال '+(index+1)+' من '+questionBank.length+' · النتيجة '+score;next.hidden=false;});options.append(button);});
-      const feedback=node('p','',{class:'status','aria-live':'polite'}),next=c.button(index===questionBank.length-1?'إعادة الاختبار':'السؤال التالي',()=>{if(index===questionBank.length-1){index=0;score=0;}else index++;draw();},{class:'primary',hidden:''});card.append(options,feedback,next);area.append(progress,card);
-    }
-    draw();
   });
   tab('study-plans','الخطة الدراسية',()=>{
     clearPlannerTimer();
