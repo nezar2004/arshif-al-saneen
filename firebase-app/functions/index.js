@@ -6,6 +6,9 @@ const {createHash}=require('node:crypto');
 const credential=process.env.ARCHIVE_FIREBASE_CREDENTIALS;
 initializeApp(credential?{credential:cert(JSON.parse(credential))}:undefined);
 const db=getFirestore(), auth=getAuth();
+const activeStudentCache=new Map();
+let libraryCatalogCache=null,libraryCatalogPromise=null;
+const quotaExceeded=error=>Number(error?.code)===8||/quota exceeded/i.test(String(error?.details??error?.message??''));
 const invalid=message=>{ throw new HttpsError('invalid-argument',message); };
 const generic='الرقم الجامعي أو كلمة المرور غير صحيحة.';
 const numberOf=value=>{
@@ -383,10 +386,14 @@ const escapeXml=value=>String(value).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt
 async function activeStudent(request){
   if(!request.auth?.token.email_verified) throw new HttpsError('permission-denied','سجّل دخول الطالب أولًا.');
   const uid=request.auth.uid;
+  const cached=activeStudentCache.get(uid);
+  if(cached&&cached.expiresAt>Date.now())return cached.profile;
   const [role,profile]=await db.getAll(db.doc('roles/'+uid),db.doc('students/'+uid));
   if(role.data()?.role!=='student'||role.data()?.active!==true||!profile.exists)
     throw new HttpsError('permission-denied','هذا الحساب لا يستطيع فتح المكتبة.');
-  return profile.data();
+  const profileData=profile.data();
+  activeStudentCache.set(uid,{profile:profileData,expiresAt:Date.now()+60_000});
+  return profileData;
 }
 exports.announcements=onCall({maxInstances:5},async request=>{
   const snap=await db.doc('siteConfig/announcement').get();
@@ -403,39 +410,45 @@ exports.reminders=onCall({maxInstances:5},async request=>{
   }
 });
 exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async request=>{
-  const data=request.data??{};
-  const profile=await activeStudent(request);
-  if(data.action==='list'){
-    const [subjects,items]=await Promise.all([
-      db.collection('subjects').where('active','==',true).get(),
-      db.collection('examBatches').select('title','subject','year','term','kind','files','createdAt','views','sourceOrder').get()
-    ]);
-    const active=new Set(subjects.docs.map(doc=>doc.id));
-    const exams=items.docs.flatMap(doc=>{
-        const {title,subject,year,term,kind,files,createdAt,views,sourceOrder}=doc.data();
-        if(!active.has(subject))return [];
-        return [{id:doc.id,title,subject,year,term,kind,count:files.length,createdAt:createdAt.toMillis(),views:views??0,sourceOrder:sourceOrder??null}];
-    });
-    return {exams:exams.sort((a,b)=>a.sourceOrder!==null&&b.sourceOrder!==null?
-      a.sourceOrder-b.sourceOrder:a.sourceOrder===null&&b.sourceOrder!==null?-1:
-      b.sourceOrder===null&&a.sourceOrder!==null?1:b.createdAt-a.createdAt)};
-  }
-  if(data.action!=='image'||typeof data.id!=='string'||!uuid.test(data.id)||!Number.isInteger(data.index)||data.index<0)
-    invalid('اختر صورة من الامتحان.');
-  const exam=await scopedExam(data.id);
-  const path=exam.files[data.index];
-  if(!path)throw new HttpsError('not-found','الصورة غير موجودة.');
-  const [original]=await bucket().file(path).download();
-  const sharp=require('sharp');
-  let decoded;
   try{
-    decoded=await sharp(original,{limitInputPixels:40_000_000}).rotate()
-      .resize({width:1800,height:2200,fit:'inside',withoutEnlargement:true})
-      .flatten({background:'#fff'}).toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
-  }catch{throw new HttpsError('failed-precondition','ملف الصورة تالف أو أبعاده أكبر من المسموح.');}
-  const {data:scaled,info}=decoded;
-  const {width,height}=info;
-  const svg=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    const data=request.data??{};
+    const profile=await activeStudent(request);
+    if(data.action==='list'){
+      if(libraryCatalogCache&&libraryCatalogCache.expiresAt>Date.now())return libraryCatalogCache.value;
+      if(!libraryCatalogPromise)libraryCatalogPromise=(async()=>{
+        const [subjects,items]=await Promise.all([
+          db.collection('subjects').where('active','==',true).select('name','section').get(),
+          db.collection('examBatches').select('title','subject','year','term','kind','files','createdAt','views','sourceOrder').get()
+        ]);
+        const active=new Set(subjects.docs.map(doc=>doc.id));
+        const exams=items.docs.flatMap(doc=>{
+            const {title,subject,year,term,kind,files,createdAt,views,sourceOrder}=doc.data();
+            if(!active.has(subject))return [];
+            return [{id:doc.id,title,subject,year,term,kind,count:files.length,createdAt:createdAt.toMillis(),views:views??0,sourceOrder:sourceOrder??null}];
+        });
+        return {exams:exams.sort((a,b)=>a.sourceOrder!==null&&b.sourceOrder!==null?
+          a.sourceOrder-b.sourceOrder:a.sourceOrder===null&&b.sourceOrder!==null?-1:
+          b.sourceOrder===null&&a.sourceOrder!==null?1:b.createdAt-a.createdAt),
+          subjects:subjects.docs.map(doc=>({id:doc.id,...doc.data()}))};
+      })().then(value=>{libraryCatalogCache={value,expiresAt:Date.now()+5*60_000};return value;}).finally(()=>{libraryCatalogPromise=null;});
+      return await libraryCatalogPromise;
+    }
+    if(data.action!=='image'||typeof data.id!=='string'||!uuid.test(data.id)||!Number.isInteger(data.index)||data.index<0)
+      invalid('اختر صورة من الامتحان.');
+    const exam=await scopedExam(data.id);
+    const path=exam.files[data.index];
+    if(!path)throw new HttpsError('not-found','الصورة غير موجودة.');
+    const [original]=await bucket().file(path).download();
+    const sharp=require('sharp');
+    let decoded;
+    try{
+      decoded=await sharp(original,{limitInputPixels:40_000_000}).rotate()
+        .resize({width:1800,height:2200,fit:'inside',withoutEnlargement:true})
+        .flatten({background:'#fff'}).toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
+    }catch{throw new HttpsError('failed-precondition','ملف الصورة تالف أو أبعاده أكبر من المسموح.');}
+    const {data:scaled,info}=decoded;
+    const {width,height}=info;
+    const svg=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
   <defs><pattern id="mark" width="480" height="190" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
   <g text-anchor="middle" font-family="Arial, DejaVu Sans, sans-serif" font-size="42" font-weight="bold" opacity=".21"
       fill="#16233a" stroke="#fff" stroke-width="1.2" paint-order="stroke">
@@ -452,7 +465,11 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
     tx.update(examRef,{views:FieldValue.increment(1)});
     })
   ]);
-  return {type:'image/jpeg',content:marked.toString('base64')};
+    return {type:'image/jpeg',content:marked.toString('base64')};
+  }catch(error){
+    if(quotaExceeded(error))throw new HttpsError('resource-exhausted','تم تجاوز حصة قراءة قاعدة البيانات اليومية. ستعود الخدمة بعد إعادة ضبط الحصة.');
+    throw error;
+  }
 });
 async function scopedExam(id){
   if(typeof id!=='string'||!uuid.test(id))invalid('اختر امتحانًا صالحًا.');

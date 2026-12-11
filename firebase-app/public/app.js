@@ -160,6 +160,8 @@ function warningGate(warning){
 }
 function explain(error){
   if(error instanceof Error&&!error.code&&error.message)return error.message;
+  if(['functions/resource-exhausted','resource-exhausted'].includes(error?.code))return error.message||'تم تجاوز حصة قراءة قاعدة البيانات اليومية. ستعود الخدمة بعد إعادة ضبط الحصة.';
+  if(/quota exceeded|حصة قراءة قاعدة البيانات/i.test(String(error?.details??error?.message??'')))return 'تم تجاوز حصة قراءة قاعدة البيانات اليومية. ستعود الخدمة بعد إعادة ضبط الحصة.';
   if(error?.code?.startsWith('functions/')&&!['functions/internal','functions/unknown','functions/unavailable'].includes(error.code)) return error.message;
   if(error?.code==='auth/too-many-requests')return 'محاولات كثيرة. جرّب بعد قليل.';
   if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found'].includes(error?.code))return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
@@ -175,6 +177,7 @@ async function retryRequest(run,attempts=3){
     catch(error){
       lastError=error;
       if(attempt===attempts-1)throw error;
+      if(['functions/resource-exhausted','resource-exhausted'].includes(error?.code)||/quota exceeded|حصة قراءة قاعدة البيانات/i.test(String(error?.details??error?.message??'')))throw error;
       await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
     }
   }
