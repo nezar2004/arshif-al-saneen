@@ -294,7 +294,11 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
     const heading=node('h4'),note=node('p','اضغط على مربع المادة نفسها لتحديد المواد التي أنجزتها. ستتحول إلى اللون الأخضر وتبقى محفوظة في حسابك.',{class:'muted'});
     const actions=node('div','',{class:'study-actions'});
     const open=node('a','فتح الخطة الرسمية في صفحة جديدة',{target:'_blank',rel:'noopener'});
-    const progress=node('p','',{class:'plan-progress','aria-live':'polite'});
+    const progress=node('div','',{class:'plan-progress','role':'status','aria-live':'polite'});
+    const progressText=node('span','',{class:'plan-progress-text'});
+    const progressBar=node('span','',{class:'plan-progress-bar',role:'progressbar','aria-label':'نسبة إنجاز الخطة','aria-valuemin':'0','aria-valuemax':'100','aria-valuenow':'0'});
+    const progressFill=node('span','',{class:'plan-progress-fill'});progressBar.append(progressFill);progress.append(progressText,progressBar);
+    const updateProgress=(done,total)=>{const count=Math.max(0,Math.min(Number(done)||0,Number(total)||0)),all=Math.max(0,Number(total)||0),percent=all?Math.round(count/all*100):0;progressText.textContent=`نسبة الإنجاز: ${percent}% (${count} من ${all} مادة)`;progressBar.setAttribute('aria-valuenow',String(percent));progressFill.style.width=percent+'%';};
     const shell=node('div','',{class:'plan-board-shell'});
     const board=node('div','',{class:'plan-board',dir:'rtl'});
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -384,18 +388,18 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
         const regions=await detectPosterRegions(posterSource);if(sequence!==request)return;
         board.style.width=posterImage.naturalWidth+'px';board.style.height=posterImage.naturalHeight+'px';
         posterImage.alt='الخطة الشجرية لتخصص '+select.value+' لعام 2025';
-        const all=regions.map((_,index)=>'poster:'+index),refreshPosterProgress=()=>{progress.textContent='المواد المنجزة: '+saved.size+' من '+regions.length;};
+        const all=regions.map((_,index)=>'poster:'+index),posterSaved=new Set([...saved].filter(id=>all.includes(id))),refreshPosterProgress=()=>updateProgress(posterSaved.size,regions.length);
         regions.forEach((region,index)=>{
-          const id=all[index],done=saved.has(id),button=node('button','',{type:'button',class:'poster-course','data-done':String(done),'aria-pressed':String(done),title:'اضغط لتحديد هذه المادة كمُنجزة'});
+          const id=all[index],done=posterSaved.has(id),button=node('button','',{type:'button',class:'poster-course','data-done':String(done),'aria-pressed':String(done),title:'اضغط لتحديد هذه المادة كمُنجزة'});
           button.style.left=Math.max(0,region.x-100)+'px';button.style.top=Math.max(0,region.y-8)+'px';button.style.width=Math.min(210,region.w+100)+'px';button.style.height=Math.min(105,region.h+16)+'px';
-          button.onclick=async()=>{if(button.disabled)return;if(saved.has(id))saved.delete(id);else saved.add(id);button.dataset.done=String(saved.has(id));button.setAttribute('aria-pressed',String(saved.has(id)));refreshPosterProgress();button.disabled=true;status.textContent='جارٍ حفظ التحديد…';try{await plannerSave({op:'savePlan',major:select.value,completed:[...saved]});status.textContent='تم حفظ المواد المنجزة.';}catch{status.dataset.error='true';status.textContent='تعذّر حفظ التحديد.';}finally{button.disabled=false;}};
+          button.onclick=async()=>{if(button.disabled)return;if(posterSaved.has(id))posterSaved.delete(id);else posterSaved.add(id);button.dataset.done=String(posterSaved.has(id));button.setAttribute('aria-pressed',String(posterSaved.has(id)));refreshPosterProgress();button.disabled=true;status.textContent='جارٍ حفظ التحديد…';try{await plannerSave({op:'savePlan',major:select.value,completed:[...posterSaved]});status.textContent='تم حفظ المواد المنجزة.';}catch{status.dataset.error='true';status.textContent='تعذّر حفظ التحديد.';}finally{button.disabled=false;}};
           posterOverlay.append(button);
         });
         refreshPosterProgress();return;
       }
       board.classList.remove('poster-mode');board.style.width='';board.style.height='';board.replaceChildren(svg,brand,title,legend);
       const all=map.columns.flatMap(([,items])=>items);
-      const refreshProgress=()=>{progress.textContent='المواد المنجزة: '+saved.size+' من '+all.length;};
+      const refreshProgress=()=>updateProgress(saved.size,all.length);
       lineGroup.replaceChildren();
       title.textContent='الخطة الشجرية لتخصص الـ '+select.value+'/2025';
       const x=[135,465,805,1150],points=new Map(),buttons=[];
