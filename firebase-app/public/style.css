@@ -88,3 +88,28 @@
 .faculty-contact{display:grid;gap:4px;margin-top:4px;font-size:.9rem}
 .faculty-contact small{color:var(--muted);line-height:1.45}
 .faculty-contact a{overflow-wrap:anywhere}
+
+/* Coded study-plan map: the layout mirrors the official tree-plan posters while keeping every course clickable. */
+.plan-board-shell{width:100%;overflow:auto;border:1px solid #b7cbe3;border-radius:12px;background:#dceefe;padding:0;direction:ltr}
+.plan-board{position:relative;width:1400px;height:960px;overflow:hidden;background:#e7f4ff;color:#102848;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;direction:ltr}
+.plan-lines{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.plan-brand{position:absolute;z-index:4;left:42px;top:31px;color:#113e72;font-size:2.35rem;font-weight:800;line-height:1;direction:rtl}
+.plan-board-title{position:absolute;z-index:4;left:400px;top:26px;width:730px;min-height:66px;display:grid;place-items:center;padding:5px 24px;border-radius:38px;background:#0e427d;color:#fff;font-size:2rem;font-weight:800;line-height:1.2;direction:rtl;box-shadow:0 6px 0 #0b3464}
+.plan-legend{position:absolute;z-index:4;right:24px;top:22px;width:188px;display:grid;gap:4px;padding:11px 13px;border:2px solid #7e94ad;background:#fff;color:#1b2c43;font-size:.78rem;line-height:1.45;direction:rtl;box-shadow:0 4px 10px #16345c20}
+.plan-legend strong{font-size:.9rem;border-bottom:1px solid #d1dce8;padding-bottom:3px}
+.plan-legend span{display:flex;align-items:center;gap:6px}
+.plan-legend span::before{content:'';width:30px;height:16px;display:inline-block;border:1px solid #8aa0bb;background:#176bc7}
+.plan-legend .legend-required::before{background:#d92e23}.plan-legend .legend-elective::before{background:#176bc7}.plan-legend .legend-done::before{background:#1a9b53;border-color:#14783f}
+.plan-column-label{position:absolute;z-index:4;top:117px;width:210px;transform:translateX(-50%);padding:6px 8px;border-radius:16px;background:#15477e;color:#fff;text-align:center;font-size:.92rem;font-weight:800;direction:rtl;box-shadow:0 3px 0 #0b3464}
+.plan-divider{position:absolute;z-index:0;top:145px;bottom:28px;width:0;border-left:3px dotted #6f8399;opacity:.65}
+.plan-course{position:absolute;z-index:3;transform:translate(-50%,-50%);display:grid;grid-template-columns:minmax(0,1fr) 58px;grid-template-rows:auto auto;width:210px;min-height:78px;padding:0;border:1px solid #9fb4cc;border-radius:2px;background:#fff;color:#122b4b;text-align:right;direction:rtl;overflow:hidden;box-shadow:0 4px 8px #193d621b;transition:transform .16s,box-shadow .16s,background-color .16s,border-color .16s}
+.plan-course strong{grid-column:2;grid-row:1 / 3;align-self:stretch;display:grid;place-items:center;padding:4px 3px;background:#d92e23;color:#fff;font-size:.92rem;line-height:1.2;direction:ltr}
+.plan-course.plan-elective strong{background:#176bc7}
+.plan-course span{grid-column:1;grid-row:1;padding:7px 7px 1px;font-size:.86rem;font-weight:800;line-height:1.25}
+.plan-course small{grid-column:1;grid-row:2;padding:0 7px 6px;color:#465d78;font-size:.66rem;line-height:1.25;white-space:normal}
+.plan-course:hover{z-index:6;transform:translate(-50%,-50%) scale(1.04);box-shadow:0 8px 18px #193d6240;border-color:#176bc7}
+.plan-course[data-done=true]{border:3px solid #138b4b;background:#dff6e7;color:#0d6136}
+.plan-course[data-done=true] strong{background:#138b4b;color:#fff}
+.plan-course[data-done=true] small{color:#0d6136}.plan-course[data-done=true]::after{content:'✓';position:absolute;left:4px;top:2px;color:#138b4b;font-size:1.05rem;font-weight:900}
+.plan-progress{border:1px solid #b9cde3;background:#e5f2ff;color:#164374}
+@media(max-width:780px){.plan-board{height:1000px}.plan-board-title{left:270px;width:720px;font-size:1.6rem}.plan-brand{font-size:1.8rem}.plan-course{width:190px}.plan-column-label{width:190px}}

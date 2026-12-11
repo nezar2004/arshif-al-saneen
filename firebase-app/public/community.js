@@ -281,15 +281,37 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
     const box=node('div','',{class:'official-plan'});
     const options=Object.entries(officialPlans).map(([key,plan])=>[key,plan.label]);
     const select=c.select(box,'اختر التخصص','plan',options);
-    const heading=node('h4'),note=node('p','اضغط على أي مادة أنجزتها لتحديدها. ستتحول إلى اللون الأخضر وتبقى محفوظة لحسابك. الأسهم بين الأعمدة توضّح انتقالك من المتطلبات إلى التخصص ثم التخرج.',{class:'muted'});
+    const heading=node('h4'),note=node('p','اضغط على مربع المادة نفسها لتحديد المواد التي أنجزتها. ستتحول إلى اللون الأخضر وتبقى محفوظة في حسابك.',{class:'muted'});
     const actions=node('div','',{class:'study-actions'});
     const open=node('a','فتح الخطة الرسمية في صفحة جديدة',{target:'_blank',rel:'noopener'});
     const progress=node('p','',{class:'plan-progress','aria-live':'polite'});
-    const tree=node('div','',{class:'tree-curriculum'});
+    const shell=node('div','',{class:'plan-board-shell'});
+    const board=node('div','',{class:'plan-board',dir:'rtl'});
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','plan-lines');svg.setAttribute('viewBox','0 0 1400 960');svg.setAttribute('aria-hidden','true');
+    const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');
+    for(const [name,color] of [['blue','#1168c9'],['red','#d92e23']]){
+      const marker=document.createElementNS('http://www.w3.org/2000/svg','marker');
+      marker.setAttribute('id','plan-arrow-'+name);marker.setAttribute('viewBox','0 0 10 10');marker.setAttribute('refX','9');marker.setAttribute('refY','5');marker.setAttribute('markerWidth','7');marker.setAttribute('markerHeight','7');marker.setAttribute('orient','auto-start-reverse');
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M 0 0 L 10 5 L 0 10 z');path.setAttribute('fill',color);marker.append(path);defs.append(marker);
+    }
+    const lineGroup=document.createElementNS('http://www.w3.org/2000/svg','g');svg.append(defs,lineGroup);
+    const brand=node('div','سنوات IT',{class:'plan-brand'}),title=node('div','',{class:'plan-board-title'});
+    const legend=node('div','',{class:'plan-legend'});
+    legend.append(node('strong','دليل الخطة'),node('span','إجباري',{class:'legend-required'}),node('span','اختياري',{class:'legend-elective'}),node('span','مادة منجزة',{class:'legend-done'}));
+    board.append(svg,brand,title,legend);shell.append(board);
     const status=node('p','',{class:'status','role':'status','aria-live':'polite'});
     actions.append(open);
-    box.append(select,heading,note,actions,progress,tree,status);
+    box.append(select,heading,note,actions,progress,shell,status);
     let request=0;
+    const svgPath=(d,color,kind='blue')=>{
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width','4');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.setAttribute('marker-end','url(#plan-arrow-'+kind+')');lineGroup.append(path);
+    };
+    const drawConnection=(source,target,kind='blue')=>{
+      const sx=source.x+105,tx=target.x-105,mid=sx+(tx-sx)/2;
+      const color=kind==='red'?'#d92e23':'#1168c9';
+      svgPath(`M ${sx} ${source.y} C ${mid} ${source.y}, ${mid} ${target.y}, ${tx} ${target.y}`,color,kind);
+    };
     const show=async()=>{
       const sequence=++request;
       const plan=officialPlans[select.value];
@@ -297,22 +319,24 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       heading.textContent=plan.label+' · الخطة الرسمية '+plan.year;
       open.href=plan.url;
       status.textContent='';status.dataset.error='false';
-      tree.replaceChildren(node('p','جارٍ تحميل المواد المحفوظة…',{class:'muted'}));
       let data;
       try{data=await plannerRequest();}catch{data={plan:null};}
       if(sequence!==request)return;
       const saved=data.plan?.major===select.value?new Set(data.plan.completed||[]):new Set();
       const all=map.columns.flatMap(([,items])=>items);
       const refreshProgress=()=>{progress.textContent='المواد المنجزة: '+saved.size+' من '+all.length;};
-      tree.replaceChildren();
-      map.columns.forEach(([title,items])=>{
-        const column=node('section','',{class:'tree-stage'});
-        column.append(node('h4',title));
-        items.forEach(item=>{
-          const done=saved.has(item.code);
-          const button=node('button','',{type:'button',class:'plan-node','data-done':String(done),'aria-pressed':String(done),title:item.prereq?'المتطلب السابق: '+item.prereq:'تحديد المادة كمُنجزة'});
-          button.append(node('strong',item.code),node('span',item.name));
-          if(item.prereq)button.append(node('small','المتطلب: '+item.prereq));
+      lineGroup.replaceChildren();
+      board.querySelectorAll('.plan-course,.plan-column-label,.plan-divider').forEach(element=>element.remove());
+      title.textContent='الخطة الشجرية لتخصص الـ '+select.value+'/2025';
+      const x=[135,465,805,1150],points=new Map(),buttons=[];
+      map.columns.forEach(([label,items],stage)=>{
+        const columnLabel=node('div',label,{class:'plan-column-label'});columnLabel.style.left=x[stage]+'px';board.append(columnLabel);
+        const step=Math.min(82,700/Math.max(1,items.length-1)),start=170+(700-(items.length-1)*step)/2;
+        items.forEach((item,index)=>{
+          const y=start+index*step;points.set(item.code,{x:x[stage],y,stage});
+          const done=saved.has(item.code),button=node('button','',{type:'button',class:'plan-node plan-course '+(stage===3?'plan-elective':'plan-required'),'data-done':String(done),'aria-pressed':String(done),title:item.prereq?'المتطلب السابق: '+item.prereq:'اضغط لتحديد المادة كمُنجزة'});
+          button.style.left=x[stage]+'px';button.style.top=y+'px';
+          button.append(node('strong',item.code),node('span',item.name),node('small',(item.hours||(/مختبر|lab/i.test(item.name)?1:3))+' ساعات'+(item.prereq?' · سابق: '+item.prereq:'')));
           button.onclick=async()=>{
             if(button.disabled)return;
             if(saved.has(item.code))saved.delete(item.code);else saved.add(item.code);
@@ -322,10 +346,18 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
             catch{status.dataset.error='true';status.textContent='تعذّر حفظ التحديد.';}
             finally{button.disabled=false;}
           };
-          column.append(button);
+          buttons.push(button);board.append(button);
         });
-        tree.append(column);
       });
+      [300,635,975].forEach(left=>{const divider=node('div','',{class:'plan-divider'});divider.style.left=left+'px';board.append(divider);});
+      const codePattern=/[A-Z]{2,5}\s?\d{3}[A-Z]?/g;
+      map.columns.forEach(([label,items],stage)=>items.forEach((item,index)=>{
+        if(stage===0)return;
+        const target=points.get(item.code),dependencies=[...(item.prereq||'').matchAll(codePattern)].map(match=>match[0].replace(/\s+/g,' ').trim());
+        let linked=false;
+        dependencies.forEach(code=>{const source=points.get(code);if(source&&source.x<target.x){drawConnection(source,target,stage>=2?'red':'blue');linked=true;}});
+        if(!linked){const previous=map.columns[stage-1][1],source=points.get(previous[Math.min(index,previous.length-1)]?.code);if(source)drawConnection(source,target,stage>=2?'red':'blue');}
+      }));
       refreshProgress();
     };
     select.onchange=()=>{plannerCache=null;show();};show();pane.append(box);
