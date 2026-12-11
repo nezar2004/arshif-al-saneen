@@ -247,4 +247,106 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
     function draw(){
       const item=questionBank[index];answered=false;area.replaceChildren();
       const progress=node('p','السؤال '+(index+1)+' من '+questionBank.length+' · النتيجة '+score,{class:'muted'}),card=node('article','',{class:'discussion-item'});card.append(node('h3',item.q));
-      const options=node('div','',{class:'study-actions'});item.o.forEach((choice,n)=>{const button=c.button(choice,()=>{if(
+      const options=node('div','',{class:'study-actions'});item.o.forEach((choice,n)=>{const button=c.button(choice,()=>{if(answered)return;answered=true;button.classList.add(n===item.a?'primary':'wrong');if(n===item.a)score++;feedback.textContent=(n===item.a?'إجابة صحيحة. ':'إجابة غير صحيحة. ')+item.e;progress.textContent='السؤال '+(index+1)+' من '+questionBank.length+' · النتيجة '+score;next.hidden=false;});options.append(button);});
+      const feedback=node('p','',{class:'status','aria-live':'polite'}),next=c.button(index===questionBank.length-1?'إعادة الاختبار':'السؤال التالي',()=>{if(index===questionBank.length-1){index=0;score=0;}else index++;draw();},{class:'primary',hidden:''});card.append(options,feedback,next);area.append(progress,card);
+    }
+    draw();
+  });
+  tab('study-plans','الخطة الدراسية',()=>{
+    clearPlannerTimer();
+    const box=node('div');const select=c.select(box,'اختر التخصص','plan',[['DA','DA — علم البيانات والذكاء الاصطناعي'],['DRG','DRG — التصميم الجرافيكي'],['BIT','BIT — تكنولوجيا معلومات الأعمال'],['CS','CS — علوم الحاسوب'],['CIS','CIS — نظم المعلومات الحاسوبية'],['CSE','CSE — هندسة البرمجيات']]);const tree=node('div','',{class:'plan-tree'});const note=node('p','خطة شجرية مبسطة بدون شعار؛ الأسهم بين المراحل توضّح التسلسل والمتطلبات السابقة.',{class:'muted'});box.append(tree,note);const show=()=>{tree.replaceChildren();for(const [title,courses] of planData[select.value]){const column=node('section','',{class:'plan-stage'});column.append(node('h4',title));for(const course of courses)column.append(node('span',course,{class:'plan-node'}));tree.append(column);}};select.onchange=show;show();pane.append(box);
+  });
+  tab('faculty','دليل المدرسين',()=>{
+    clearPlannerTimer();const list=node('div','',{class:'grid'});faculty.forEach(person=>{
+      const card=node('article','',{class:'subject-card faculty-card'});
+      const displayName=person.fullName||person.name;
+      if(person.image){card.append(node('img','',{src:person.image,alt:displayName,loading:'lazy'}));}
+      card.append(node('strong',displayName));
+      const title=[person.title,person.department].filter(Boolean).join(' · ');
+      if(title)card.append(node('span',title,{class:'faculty-meta'}));
+      const area=person.sub||person.specialization;
+      if(area)card.append(node('span',area,{class:'faculty-meta'}));
+      const contact=node('div','',{class:'faculty-contact'});
+      if(person.email)contact.append(node('a',person.email,{href:'mailto:'+person.email}));
+      if(person.office)contact.append(node('small','المكتب: '+person.office));
+      const phone=[person.phone,person.extension].filter(Boolean).join(' · ');
+      if(phone)contact.append(node('small',phone));
+      if(person.profile)contact.append(node('a','الملف الكامل',{href:person.profile,target:'_blank',rel:'noopener'}));
+      card.append(contact);list.append(card);
+    });pane.append(list);
+  });
+  tab('summaries','ملخصات المحاضرات',async()=>{
+    const content=node('div','جارٍ تحميل الملخصات…');pane.append(content);
+    try{
+      const {items}=await community({action:'summaries'});
+      if(activePanel!=='summaries'||!content.isConnected)return;
+      content.replaceChildren();
+      if(!items.length)content.append(node('p','لا توجد ملخصات منشورة حاليًا.',{class:'muted'}));
+      for(const item of items){
+        const line=node('div','',{class:'admin-row'});
+        const download=c.button('تحميل PDF',async()=>{
+          download.disabled=true;
+          try{
+            const response=await community({action:'summaryFile',id:item.id});
+            const url=URL.createObjectURL(new Blob([decode(response.content)],{type:'application/pdf'}));
+            const a=node('a','',{href:url,download:item.title+'.pdf'});document.body.append(a);a.click();a.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),2000);
+          }catch(error){line.append(node('p',error.message,{class:'status','data-error':'true'}));}
+          finally{download.disabled=false;}
+        });
+        line.append(node('span',item.title+(item.subjectName?' · '+item.subjectName:(names.has(item.subject)?' · '+names.get(item.subject):''))),download);content.append(line);
+      }
+    }catch{content.textContent='تعذّر تحميل الملخصات.';}
+  });
+  tab('requests','طلب مادة أو سنة',()=>{
+    const draft=c.form(pane,'إرسال الطلب',async values=>{
+      await community({action:'request',title:values.get('title'),year:values.get('year')});return 'وصل طلبك لصاحب الموقع.';
+    });
+    c.field(draft.form,'اسم المادة','title','input',{required:'',maxlength:'120'});
+    c.field(draft.form,'السنة المطلوبة (اختياري)','year','input',{inputmode:'numeric',pattern:'(19|20)[0-9]{2}',maxlength:'4'});
+    draft.finish();
+  });
+  tab('contact','تواصل مع صاحب الموقع',()=>{
+    const draft=c.form(pane,'إرسال الرسالة',async values=>{
+      await community({action:'contact',title:values.get('title'),body:values.get('body')});return 'تم إرسال رسالتك إلى صاحب الموقع.';
+    });
+    c.field(draft.form,'عنوان الاقتراح أو الشكوى','title','input',{required:'',maxlength:'120'});
+    c.field(draft.form,'الرسالة','body','textarea',{required:'',rows:'4',maxlength:'1500'});draft.finish();
+  });
+}
+export function examConversation({pane,community,node,exam}){
+  const c=controls(node), title=node('h3','الحلول والنقاش'), comments=node('div');
+  pane.append(title,comments);
+  let page=0, generation=0;
+  async function refresh(){
+    const request=++generation;
+    comments.textContent='جارٍ تحميل النقاش…';
+    try{
+      const {items}=await community({action:'discussion',exam,page});
+      if(request!==generation)return;
+      comments.replaceChildren();
+      if(!items.length)comments.append(node('p','لا توجد مشاركات على هذه الصورة.',{class:'muted'}));
+      for(const item of items){
+        const card=node('article','',{class:'discussion-item'});
+        card.append(node('strong',item.authorName),node('p',item.body),node('small',formatDate(item.createdAt),{class:'muted'}));
+        comments.append(card);
+      }
+    }catch{if(request===generation)comments.textContent='تعذّر تحميل النقاش.';}
+  }
+  const add=c.form(pane,'نشر المشاركة',async data=>{
+    const target=page;
+    await community({action:'comment',exam,page:target,body:data.get('body')});
+    if(page===target)await refresh();
+    return 'تم نشر المشاركة.';
+  });
+  c.field(add.form,'اكتب حلًا أو تعليقًا','body','textarea',{required:'',maxlength:'1500',rows:'3'});
+  add.finish();
+  const details=node('details');details.append(node('summary','الإبلاغ عن خطأ'));pane.append(details);
+  const report=c.form(details,'إرسال البلاغ',async data=>{
+    await community({action:'report',exam,page,kind:data.get('kind'),body:data.get('body')});
+    return 'وصل البلاغ لصاحب الموقع.';
+  });
+  c.select(report.form,'نوع المشكلة','kind',[['image','خطأ في الصورة'],['solution','خطأ في الحل']]);
+  c.field(report.form,'وصف المشكلة','body','textarea',{required:'',maxlength:'1500',rows:'3'});report.finish();
+  return index=>{page=index;title.textContent='الحلول والنقاش · صورة '+(index+1);add.form.reset();report.form.reset();refresh();};
+}
