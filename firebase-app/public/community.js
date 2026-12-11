@@ -6,9 +6,10 @@ const officialPlans={
   BIT:{label:'BIT — تكنولوجيا معلومات الأعمال',year:'2025',url:'https://it.yu.edu.jo/images/2026website/Bac_plan2025/ITCS-BIT-Study_Plan_2025.pdf'},
   CS:{label:'CS — علوم الحاسوب',year:'2025',url:'https://it.yu.edu.jo/images/2026website/Bac_plan2025/ITCS-CS-Study_Plan_2025.pdf'},
   CIS:{label:'CIS — نظم المعلومات الحاسوبية',year:'2025',url:'https://it.yu.edu.jo/images/2026website/Bac_plan2025/ITCS-CIS-Study_Plan_2025.pdf'},
-  CYS:{label:'CYS — الأمن السيبراني',year:'2025',url:'https://it.yu.edu.jo/images/2026website/Bac_plan2025/ITCS-CYS-Study_Plan_2025.pdf'},
-  CSE:{label:'CSE — مسار CSE',year:'2025',url:'https://it.yu.edu.jo/'},
+  CYS:{label:'CYS / CSE — الأمن السيبراني',year:'2025',url:'https://it.yu.edu.jo/'},
+  CSE:{label:'CSE — الأمن السيبراني',year:'2025',url:'https://it.yu.edu.jo/'},
 };
+const canonicalMajor=major=>major==='CYS'?'CSE':major;
 // The study plans are rendered as a real SVG/HTML diagram.  Keeping the
 // course data separate from the view means every card remains keyboard
 // accessible, selectable, and easy to update without relying on image
@@ -369,12 +370,12 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       svgPath(`M ${sx} ${source.y} C ${mid} ${source.y}, ${mid} ${target.y}, ${tx} ${target.y}`,color,kind);
     };
     const showInteractive=async()=>{
-      const sequence=++request,major=select.value,plan=officialPlans[major],curriculum=interactivePlanData(major);
+      const sequence=++request,selectedMajor=select.value,major=canonicalMajor(selectedMajor),plan=officialPlans[major],curriculum=interactivePlanData(major);
       heading.textContent=plan.label+' · الخطة الرسمية '+plan.year;open.href=plan.url;status.textContent='';status.dataset.error='false';
       let data;
       try{data=await plannerRequest();}catch{data={plan:null};}
       if(sequence!==request)return;
-      const raw=data.plan?.major===major?data.plan.completed||[]:[],rawDone=new Set(raw.map(normalizePlanCode));
+      const savedPlan=data.plan?.major===major||data.plan?.major===selectedMajor?data.plan:null,raw=savedPlan?.completed||[],rawDone=new Set(raw.map(normalizePlanCode));
       const courses=curriculum.courses,byId=new Map(courses.map(course=>[course.id,course]));
       const done=new Set(courses.filter(course=>rawDone.has(course.id)||rawDone.has(normalizePlanCode(course.code))).map(course=>course.id));
       if(major==='CIS'||suppliedTreePlans[major]){
