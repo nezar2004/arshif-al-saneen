@@ -9,16 +9,10 @@ const officialPlans={
   CYS:{label:'CYS — الأمن السيبراني',year:'2025',url:'https://it.yu.edu.jo/images/2026website/Bac_plan2025/ITCS-CYS-Study_Plan_2025.pdf'},
   CSE:{label:'CSE — مسار CSE',year:'2025',url:'https://it.yu.edu.jo/'},
 };
-// The department supplied the original tree-plan posters. Keep those posters
-// as the visual source so the online plan stays identical to the approved one.
-const posterImages={
-  DA:'/study-plans/da-2025.png',
-  DRG:'/study-plans/drg-2025.png',
-  BIT:'/study-plans/bit-2025.png',
-  CS:'/study-plans/cs-2025.png',
-  CIS:'/study-plans/cis-2025.png',
-  CSE:'/study-plans/cse-2025.png',
-};
+// The study plans are rendered as a real SVG/HTML diagram.  Keeping the
+// course data separate from the view means every card remains keyboard
+// accessible, selectable, and easy to update without relying on image
+// coordinates.
 const course=(code,name,prereq='')=>({code,name,prereq});
 const treePlans={
   DA:{columns:[
@@ -313,8 +307,6 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
     const brand=node('div','سنوات IT',{class:'plan-brand'}),title=node('div','',{class:'plan-board-title'});
     const legend=node('div','',{class:'plan-legend'});
     legend.append(node('strong','دليل الخطة'),node('span','إجباري',{class:'legend-required'}),node('span','اختياري',{class:'legend-elective'}),node('span','مادة منجزة',{class:'legend-done'}));
-    const posterImage=node('img','',{class:'plan-poster-image',alt:'الخطة الشجرية للتخصص لعام 2025'});
-    const posterOverlay=node('div','',{class:'plan-poster-overlay'});let posterRegionsPromise,posterRegionsSource='';
     board.append(svg,brand,title,legend);shell.append(board);
     const status=node('p','',{class:'status','role':'status','aria-live':'polite'});
     actions.append(open);
@@ -328,52 +320,6 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       const color=kind==='red'?'#d92e23':'#1168c9';
       svgPath(`M ${sx} ${source.y} C ${mid} ${source.y}, ${mid} ${target.y}, ${tx} ${target.y}`,color,kind);
     };
-    const detectPosterRegions=async(source)=>{
-      if(posterRegionsSource!==source){posterRegionsSource=source;posterRegionsPromise=null;posterImage.src=source;}
-      if(posterRegionsPromise)return posterRegionsPromise;
-      posterRegionsPromise=new Promise(resolve=>{
-        const detect=()=>{
-          const canvas=document.createElement('canvas'),width=posterImage.naturalWidth,height=posterImage.naturalHeight;canvas.width=width;canvas.height=height;
-          if(!width||!height){resolve([]);return;}
-          const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(posterImage,0,0);const pixels=context.getImageData(0,0,width,height).data,mask=new Uint8Array(width*height),seen=new Uint8Array(width*height);
-          // The posters use both bright blue and dark navy course badges. The
-          // wider threshold keeps the dark badges clickable as well.
-          const isBadge=(r,g,b)=>((r>125&&r>g*1.38&&r>b*1.28)||(b>72&&b>r*1.22&&b>g*1.02&&b-r>18));
-          for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=(y*width+x)*4;if(isBadge(pixels[i],pixels[i+1],pixels[i+2]))mask[y*width+x]=1;}
-          // Find the filled badge rectangles by their horizontal color runs.
-          // This deliberately ignores long connecting arrows, which are the
-          // reason a connected-component detector can miss otherwise valid
-          // cards when an arrow touches a badge.
-          const runs=[];
-          for(let y=100;y<height;y++){
-            let x=0;
-            while(x<width){while(x<width&&!mask[y*width+x])x++;const start=x;while(x<width&&mask[y*width+x])x++;if(x-start>=20)runs.push({y,x:start,w:x-start});}
-          }
-          const groups=[];
-          for(const run of runs){
-            // White course text cuts the coloured badge into several runs.
-            // Allow those small vertical gaps to belong to the same badge;
-            // using only a two-pixel gap made every real card disappear.
-            const match=groups.find(group=>run.y<=group.lastY+12&&run.x<group.maxX-3&&run.x+run.w>group.minX+3);
-            if(match){match.runs.push(run);match.lastY=run.y;match.minX=Math.min(match.minX,run.x);match.maxX=Math.max(match.maxX,run.x+run.w-1);}
-            else groups.push({runs:[run],lastY:run.y,minX:run.x,maxX:run.x+run.w-1});
-          }
-          const found=[];
-          for(const group of groups){
-            if(group.runs.length<8)continue;
-            const starts=group.runs.map(run=>run.x).sort((a,b)=>a-b),ends=group.runs.map(run=>run.x+run.w-1).sort((a,b)=>a-b),middle=Math.floor(starts.length/2);
-            const x=starts[middle],right=ends[middle],y=group.runs[0].y,h=group.lastY-y+1,w=right-x+1;
-            if(w>=22&&w<=115&&h>=22&&h<=115&&!(x>width*.78&&y<height*.38))found.push({x,y,w,h});
-          }
-          // Merge overlapping detections produced by the split pass, then
-          // expose a stable top-to-bottom/left-to-right order for saved picks.
-          const unique=[];for(const candidate of found){const duplicate=unique.some(item=>{const overlap=Math.max(0,Math.min(item.x+item.w,candidate.x+candidate.w)-Math.max(item.x,candidate.x))*Math.max(0,Math.min(item.y+item.h,candidate.y+candidate.h)-Math.max(item.y,candidate.y));return overlap/(item.w*item.h+candidate.w*candidate.h-overlap)>.2;});if(!duplicate)unique.push(candidate);}
-          unique.sort((a,b)=>a.y-b.y||a.x-b.x);resolve(unique);
-        };
-        if(posterImage.complete&&posterImage.naturalWidth)detect();else posterImage.addEventListener('load',detect,{once:true});
-      });
-      return posterRegionsPromise;
-    };
     const show=async()=>{
       const sequence=++request;
       const plan=officialPlans[select.value];
@@ -385,23 +331,13 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
       try{data=await plannerRequest();}catch{data={plan:null};}
       if(sequence!==request)return;
       const saved=data.plan?.major===select.value?new Set(data.plan.completed||[]):new Set();
-      const posterSource=posterImages[select.value];
-      if(posterSource){
-        board.classList.add('poster-mode');board.style.width='';board.style.height='';board.replaceChildren(posterImage,posterOverlay);posterOverlay.replaceChildren();
-        const regions=await detectPosterRegions(posterSource);if(sequence!==request)return;
-        board.style.width=posterImage.naturalWidth+'px';board.style.height=posterImage.naturalHeight+'px';
-        posterImage.alt='الخطة الشجرية لتخصص '+select.value+' لعام 2025';
-        const all=regions.map((_,index)=>'poster:'+index),posterSaved=new Set([...saved].filter(id=>all.includes(id))),refreshPosterProgress=()=>updateProgress(posterSaved.size,regions.length);
-        regions.forEach((region,index)=>{
-          const id=all[index],done=posterSaved.has(id),button=node('button','',{type:'button',class:'poster-course','data-done':String(done),'aria-pressed':String(done),title:'اضغط لتحديد هذه المادة كمُنجزة'});
-          button.style.left=Math.max(0,region.x-100)+'px';button.style.top=Math.max(0,region.y-8)+'px';button.style.width=Math.min(210,region.w+100)+'px';button.style.height=Math.min(105,region.h+16)+'px';
-          button.onclick=async()=>{if(button.disabled)return;if(posterSaved.has(id))posterSaved.delete(id);else posterSaved.add(id);button.dataset.done=String(posterSaved.has(id));button.setAttribute('aria-pressed',String(posterSaved.has(id)));refreshPosterProgress();button.disabled=true;status.textContent='جارٍ حفظ التحديد…';try{await plannerSave({op:'savePlan',major:select.value,completed:[...posterSaved]});status.textContent='تم حفظ المواد المنجزة.';}catch{status.dataset.error='true';status.textContent='تعذّر حفظ التحديد.';}finally{button.disabled=false;}};
-          posterOverlay.append(button);
-        });
-        refreshPosterProgress();return;
-      }
       board.classList.remove('poster-mode');board.style.width='';board.style.height='';board.replaceChildren(svg,brand,title,legend);
       const all=map.columns.flatMap(([,items])=>items);
+      // Older builds stored image-region ids (poster:0, poster:1, ...).
+      // Ignore those ids safely when opening the new coded plan and only keep
+      // completed course codes that still exist in the selected curriculum.
+      const validCodes=new Set(all.map(item=>item.code));
+      for(const id of [...saved])if(!validCodes.has(id))saved.delete(id);
       const refreshProgress=()=>updateProgress(saved.size,all.length);
       lineGroup.replaceChildren();
       title.textContent='الخطة الشجرية لتخصص الـ '+select.value+'/2025';
@@ -411,7 +347,7 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
         const step=Math.min(82,700/Math.max(1,items.length-1)),start=170+(700-(items.length-1)*step)/2;
         items.forEach((item,index)=>{
           const y=start+index*step;points.set(item.code,{x:x[stage],y,stage});
-          const done=saved.has(item.code),button=node('button','',{type:'button',class:'plan-node plan-course '+(stage===3?'plan-elective':'plan-required'),'data-done':String(done),'aria-pressed':String(done),title:item.prereq?'المتطلب السابق: '+item.prereq:'اضغط لتحديد المادة كمُنجزة'});
+          const done=saved.has(item.code),button=node('button','',{type:'button',class:'plan-node plan-course '+(stage===3?'plan-elective':'plan-required'),'data-done':String(done),'aria-pressed':String(done),'aria-label':item.code+' — '+item.name,title:item.prereq?'المتطلب السابق: '+item.prereq:'اضغط لتحديد المادة كمُنجزة'});
           button.style.left=x[stage]+'px';button.style.top=y+'px';
           button.append(node('strong',item.code),node('span',item.name),node('small',(item.hours||(/مختبر|lab/i.test(item.name)?1:3))+' ساعات'+(item.prereq?' · سابق: '+item.prereq:'')));
           button.onclick=async()=>{

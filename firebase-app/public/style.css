@@ -91,7 +91,7 @@
 .faculty-contact a{overflow-wrap:anywhere}
 
 /* Coded study-plan map: the layout mirrors the official tree-plan posters while keeping every course clickable. */
-.plan-board-shell{width:100%;overflow:auto;border:1px solid #b7cbe3;border-radius:12px;background:#dceefe;padding:0;direction:ltr}
+.plan-board-shell{width:100%;overflow:auto;border:1px solid #b7cbe3;border-radius:12px;background:#dceefe;padding:0;direction:ltr;scroll-behavior:smooth}
 .plan-board{position:relative;width:1400px;height:960px;overflow:hidden;background:#e7f4ff;color:#102848;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;direction:ltr}
 .plan-lines{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .plan-brand{position:absolute;z-index:4;left:42px;top:31px;color:#113e72;font-size:2.35rem;font-weight:800;line-height:1;direction:rtl}
@@ -108,16 +108,10 @@
 .plan-course.plan-elective strong{background:#176bc7}
 .plan-course span{grid-column:1;grid-row:1;padding:7px 7px 1px;font-size:.86rem;font-weight:800;line-height:1.25}
 .plan-course small{grid-column:1;grid-row:2;padding:0 7px 6px;color:#465d78;font-size:.66rem;line-height:1.25;white-space:normal}
-.plan-course:hover{z-index:6;transform:translate(-50%,-50%) scale(1.04);box-shadow:0 8px 18px #193d6240;border-color:#176bc7}
+.plan-course:hover,.plan-course:focus-visible{z-index:6;transform:translate(-50%,-50%) scale(1.04);box-shadow:0 8px 18px #193d6240;border-color:#176bc7}
 .plan-course[data-done=true]{border:3px solid #138b4b;background:#dff6e7;color:#0d6136}
 .plan-course[data-done=true] strong{background:#138b4b;color:#fff}
 .plan-course[data-done=true] small{color:#0d6136}.plan-course[data-done=true]::after{content:'✓';position:absolute;left:4px;top:2px;color:#138b4b;font-size:1.05rem;font-weight:900}
 .plan-progress{border:1px solid #b9cde3;background:#e5f2ff;color:#164374}
-.plan-board.poster-mode{background:#e7f4ff}
-.plan-poster-image{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;user-select:none;pointer-events:none}
-.plan-poster-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:5}
-.poster-course{position:absolute;min-width:0;min-height:0;padding:0;border:2px solid transparent;border-radius:3px;background:transparent;color:transparent;opacity:.03;box-shadow:none}
-.poster-course:hover{opacity:.32;border-color:#176bc7;background:#fff8;box-shadow:none}
-.poster-course[data-done=true]{opacity:.75;border:4px solid #138b4b;background:#49d47a99;box-shadow:0 0 0 2px #eafff0aa inset}
-.poster-course[data-done=true]::after{content:'✓';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);font-size:2rem;font-weight:900;color:#0b6e36;text-shadow:0 1px 0 #fff}
+.plan-board::after{content:'كل مربع مادة قابل للضغط — اضغط مرة لتحديد المادة كمُنجزة';position:absolute;z-index:4;left:42px;bottom:18px;padding:6px 12px;border-radius:999px;background:#ffffffd9;color:#23415e;font-size:.8rem;font-weight:700;direction:rtl;box-shadow:0 2px 8px #193d621c}
 @media(max-width:780px){.plan-board{height:1000px}.plan-board-title{left:270px;width:720px;font-size:1.6rem}.plan-brand{font-size:1.8rem}.plan-course{width:190px}.plan-column-label{width:190px}}

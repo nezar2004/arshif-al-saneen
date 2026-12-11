@@ -5,7 +5,7 @@ import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'https://www.g
 import {getStorage,connectStorageEmulator} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 import {production} from '/config.js';
 import {adminWorkspace} from '/admin.js?v=8cb6369';
-import {groupSubjects,normalize,studyWorkspace} from '/study.js?v=planner4';
+import {groupSubjects,normalize,studyWorkspace} from '/study.js?v=planner5';
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 const main=document.querySelector('#main'), theme=document.querySelector('#theme');
 const pref=matchMedia('(prefers-color-scheme: dark)');
