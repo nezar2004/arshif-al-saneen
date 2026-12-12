@@ -418,24 +418,17 @@ async function dashboard(staff){
       installMobileMenu({header,exit,nav:main.querySelector('nav[aria-label="أقسام الإدارة"]')});
       return;
     }
-    // The archive library is read-only and is served from the secondary
-    // project. Do not make its initial render depend on the primary
-    // Firestore warning document, which can be temporarily quota-limited.
-    // Keep the warning gate for the full workspace where student writes are
-    // enabled.
-    if(route!=='/library'){
-      let warning={status:'clear'};
-      try{warning=await retryRequest(()=>account({action:'warningStatus'}));}
-      catch(error){if(!quotaError(error))throw error;}
-      if(warning?.status==='suspended'){
-        await signOut(auth);
-        report(warning.message||'تم إيقاف الحساب مؤقتًا. تواصل مع صاحب الموقع.',true);
-        return;
-      }
-      if(warning?.status==='pending'){
-        main.append(warningGate(warning));
-        return;
-      }
+    let warning={status:'clear'};
+    try{warning=await retryRequest(()=>account({action:'warningStatus'}));}
+    catch(error){if(!quotaError(error))throw error;}
+    if(warning?.status==='suspended'){
+      await signOut(auth);
+      report(warning.message||'تم إيقاف الحساب مؤقتًا. تواصل مع صاحب الموقع.',true);
+      return;
+    }
+    if(warning?.status==='pending'){
+      main.append(warningGate(warning));
+      return;
     }
     await studyWorkspace({main,user,db,materials:[],favoriteSubjects:[],node,message,
       retry:retryRequest,
