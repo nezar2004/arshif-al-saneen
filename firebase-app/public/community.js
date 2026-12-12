@@ -404,8 +404,10 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
           canvas.style.zoom='1';
           canvas.style.transform=`scale(${scale})`;
           canvas.style.transformOrigin='top left';
+            canvas.style.left=Math.max(0,(available-rawWidth*scale)/2/scale)+'px';
           wrap.style.height=Math.ceil(rawHeight*scale)+16+'px';
           wrap.style.overflowX=fitScale<.6?'auto':'hidden';
+            requestAnimationFrame(()=>{wrap.scrollLeft=Math.max(0,(rawWidth*scale-available)/2);});
         };
         page.append(top,wrap,groupsNodeWrap,treeStatus);interactiveBody.replaceChildren(page);renderTree();updateTree();fitTree();window.addEventListener('resize',fitTree);return;
       }
