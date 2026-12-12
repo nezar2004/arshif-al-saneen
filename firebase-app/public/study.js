@@ -32,9 +32,12 @@ export function groupSubjects(materials){
 export async function studyWorkspace({main,user,db,materials,favoriteSubjects,library,community,reminders,retry, node,message}){
   const report=message(main);
   const load=retry??(run=>run());
-  const [catalog,saved]=await load(()=>Promise.all([library({action:'list'}),getDocs(collection(db,'students',user.uid,'study'))]));
+  const catalog=await load(()=>library({action:'list'}));
+  let saved={docs:[]};
+  try{saved=await getDocs(collection(db,'students',user.uid,'study'));}catch{}
   const records=new Map(saved.docs.map(x=>[x.id,x.data()]));
-  const groups=groupSubjects(materials);
+  const catalogMaterials=(catalog.subjects??[]).map(item=>({id:item.id,data:()=>item}));
+  const groups=groupSubjects(materials?.length?materials:catalogMaterials);
   const activeMaterials=groups.flatMap(([,items])=>items);
   const chosen=new Set(favoriteSubjects);
   const isFavorite=exam=>records.get(exam.id)?.favorite??chosen.has(exam.subject);

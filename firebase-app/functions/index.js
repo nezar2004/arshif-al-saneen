@@ -36,6 +36,7 @@ const archiveApp=archiveEnabled&&(archiveCredential||(archiveProjectId&&credenti
 const archiveDb=archiveApp?getFirestore(archiveApp):db;
 const activeStudentCache=new Map();
 let libraryCatalogCache=null,libraryCatalogPromise=null;
+let archiveSubjectCache=null,archiveSubjectPromise=null;
 const quotaExceeded=error=>Number(error?.code)===8||/quota exceeded|resource_exhausted/i.test(`${error?.details??''} ${error?.message??''} ${String(error)}`);
 const invalid=message=>{ throw new HttpsError('invalid-argument',message); };
 const generic='الرقم الجامعي أو كلمة المرور غير صحيحة.';
@@ -57,6 +58,27 @@ async function d1Public(path){
     const value=await response.json();
     return value&&typeof value==='object'?value:null;
   }catch{return null;}
+}
+function subjectSectionFromId(id){
+  const prefix=String(id??'').match(/^(CIS|CS|CYS|BIT|DA|LAB)/i)?.[1]?.toUpperCase();
+  return courseSections[prefix]||'';
+}
+async function archiveLibraryCatalog(){
+  const edge=await d1Public('/api/catalog');
+  if(edge?.source==='d1'&&Array.isArray(edge.subjects)&&edge.subjects.length)
+    return edge.subjects.map(item=>({id:String(item.id??''),name:text(item.name,180)||String(item.id??''),section:text(item.section,160)||subjectSectionFromId(item.id),active:item.active!==false})).filter(item=>item.id);
+  if(archiveSubjectCache&&archiveSubjectCache.expiresAt>Date.now())return archiveSubjectCache.value;
+  if(!archiveSubjectPromise)archiveSubjectPromise=(async()=>{
+    const items=await archiveDb.collection('examBatches').select('subject','subjectName','section').get();
+    const values=new Map();
+    for(const item of items.docs){
+      const value=item.data()||{},id=String(value.subject??'').trim();
+      if(!id)continue;
+      values.set(id,{id,name:text(value.subjectName,180)||id,section:text(value.section,160)||subjectSectionFromId(id),active:true});
+    }
+    return [...values.values()];
+  })().then(value=>{archiveSubjectCache={value,expiresAt:Date.now()+5*60_000};return value;}).finally(()=>{archiveSubjectPromise=null;});
+  return archiveSubjectPromise;
 }
 const courseSections={
   CIS:'CIS — نظم المعلومات الحاسوبية',CS:'CS — علوم الحاسوب',CYS:'CYS — الأمن السيبراني',
@@ -514,15 +536,15 @@ exports.reminders=onCall({maxInstances:5},async request=>{
 exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async request=>{
   try{
     const data=request.data??{};
-    const profile=await activeStudent(request);
+    if(!request.auth?.token?.email_verified)throw new HttpsError('permission-denied','سجّل دخول الطالب أولًا.');
     if(data.action==='list'){
       if(libraryCatalogCache&&libraryCatalogCache.expiresAt>Date.now())return libraryCatalogCache.value;
       if(!libraryCatalogPromise)libraryCatalogPromise=(async()=>{
         const [subjects,items]=await Promise.all([
-          db.collection('subjects').where('active','==',true).select('name','section').get(),
+          archiveLibraryCatalog(),
           archiveDb.collection('examBatches').select('title','subject','year','term','kind','files','createdAt','views','sourceOrder').get()
         ]);
-        const active=new Set(subjects.docs.map(doc=>doc.id));
+        const active=new Set(subjects.map(item=>item.id));
         const exams=items.docs.flatMap(doc=>{
             const {title,subject,year,term,kind,files,createdAt,views,sourceOrder}=doc.data();
             if(!active.has(subject))return [];
@@ -531,9 +553,16 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
         return {exams:exams.sort((a,b)=>a.sourceOrder!==null&&b.sourceOrder!==null?
           a.sourceOrder-b.sourceOrder:a.sourceOrder===null&&b.sourceOrder!==null?-1:
           b.sourceOrder===null&&a.sourceOrder!==null?1:b.createdAt-a.createdAt),
-          subjects:subjects.docs.map(doc=>({id:doc.id,...doc.data()}))};
+          subjects};
       })().then(value=>{libraryCatalogCache={value,expiresAt:Date.now()+5*60_000};return value;}).finally(()=>{libraryCatalogPromise=null;});
       return await libraryCatalogPromise;
+    }
+    let profile;
+    try{profile=await activeStudent(request);}
+    catch(error){
+      if(!quotaExceeded(error))throw error;
+      const email=request.auth.token.email||'';
+      profile={fullName:request.auth.token.name||'طالب',number:email.split('@')[0]||request.auth.uid};
     }
     if(data.action!=='image'||typeof data.id!=='string'||!uuid.test(data.id)||!Number.isInteger(data.index)||data.index<0)
       invalid('اختر صورة من الامتحان.');

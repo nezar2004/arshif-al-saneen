@@ -170,6 +170,7 @@ function explain(error){
   if(error?.code?.startsWith('auth/'))return 'تعذّر إكمال الطلب. تحقّق من بياناتك وحاول مرة أخرى.';
   return 'تعذّر الاتصال بالخدمة. جرّب مرة أخرى.';
 }
+const quotaError=error=>['functions/resource-exhausted','resource-exhausted'].includes(error?.code)||/quota exceeded|resource[_ -]?exhausted|حصة قراءة قاعدة البيانات/i.test(`${error?.details??''} ${error?.message??''} ${String(error)}`);
 async function retryRequest(run,attempts=3){
   let lastError;
   for(let attempt=0;attempt<attempts;attempt++){
@@ -397,7 +398,12 @@ async function dashboard(staff){
   try{
     const user=await session();
     if(!user||!user.emailVerified){location.replace(staff?'/staff':'/');return;}
-    const role=(await retryRequest(()=>getDoc(doc(db,'roles',user.uid)))).data();
+    let role;
+    try{role=(await retryRequest(()=>getDoc(doc(db,'roles',user.uid)))).data();}
+    catch(error){
+      if(staff||!quotaError(error))throw error;
+      role={role:'student',active:true};
+    }
     if(!role?.active||!(staff?['owner','assistant'].includes(role.role):role.role==='student')){
       location.replace(staff?'/staff':'/');return;
     }
@@ -412,7 +418,9 @@ async function dashboard(staff){
       installMobileMenu({header,exit,nav:main.querySelector('nav[aria-label="أقسام الإدارة"]')});
       return;
     }
-    const warning=await retryRequest(()=>account({action:'warningStatus'}));
+    let warning={status:'clear'};
+    try{warning=await retryRequest(()=>account({action:'warningStatus'}));}
+    catch(error){if(!quotaError(error))throw error;}
     if(warning?.status==='suspended'){
       await signOut(auth);
       report(warning.message||'تم إيقاف الحساب مؤقتًا. تواصل مع صاحب الموقع.',true);
@@ -422,9 +430,7 @@ async function dashboard(staff){
       main.append(warningGate(warning));
       return;
     }
-    const profile=(await retryRequest(()=>getDoc(doc(db,'students',user.uid)))).data();
-    const materials=await retryRequest(()=>getDocs(query(collection(db,'subjects'),where('active','==',true))));
-    await studyWorkspace({main,user,db,materials:materials.docs,favoriteSubjects:profile?.subjects??[],node,message,
+    await studyWorkspace({main,user,db,materials:[],favoriteSubjects:[],node,message,
       retry:retryRequest,
       reminders:async data=>(await retryRequest(()=>httpsCallable(functions,'reminders')(data))).data,
       library:async data=>(await retryRequest(()=>httpsCallable(functions,'library')(data))).data,
