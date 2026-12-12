@@ -25,13 +25,11 @@ if(!archiveCredential){
 // credential after cross-project Firestore access has been granted.
 const archiveEnabled=process.env.ARCHIVE_LIBRARY_ENABLED==='true';
 const archiveProjectId=process.env.ARCHIVE_LIBRARY_PROJECT_ID;
-const archiveApp=archiveEnabled&&(archiveCredential||(archiveProjectId&&credential))
-  ? initializeApp(
-      archiveCredential
-        ? {credential:cert(JSON.parse(archiveCredential))}
-        : {credential:cert(JSON.parse(credential)),projectId:archiveProjectId},
-      'archive-library'
-    )
+const archiveCredentialOptions=archiveCredential
+  ? {credential:cert(JSON.parse(archiveCredential)),...(archiveProjectId?{projectId:archiveProjectId}:{})}
+  : (archiveProjectId&&credential?{credential:cert(JSON.parse(credential)),projectId:archiveProjectId}:null);
+const archiveApp=archiveEnabled&&archiveCredentialOptions
+  ? initializeApp(archiveCredentialOptions,'archive-library')
   : null;
 const archiveDb=archiveApp?getFirestore(archiveApp):db;
 const activeStudentCache=new Map();
