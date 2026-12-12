@@ -17,6 +17,10 @@ services:
       # archive reads/writes safely fall back to the primary project.
       - key: ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS
         sync: false
+      - key: ARCHIVE_LIBRARY_PROJECT_ID
+        value: arshif-library-7a5fd
+      - key: ARCHIVE_LIBRARY_ENABLED
+        value: "true"
       - key: ARCHIVE_WEB_API_KEY
         sync: false
       - key: ARCHIVE_SUPABASE_URL

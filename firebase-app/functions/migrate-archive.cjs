@@ -3,7 +3,9 @@
  *
  * Required environment variables:
  *   ARCHIVE_FIREBASE_CREDENTIALS             existing/primary project JSON
- *   ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS     new archive project JSON
+ *   ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS     new archive project JSON (optional)
+ *   ARCHIVE_LIBRARY_PROJECT_ID               new archive project ID when the
+ *                                           primary service account is reused
  *
  * The script copies examBatches (including uniqueViews subcollections) and
  * imageFingerprints. It does not delete anything from the original project
@@ -14,6 +16,7 @@ const {getFirestore}=require('firebase-admin/firestore');
 const {readFileSync}=require('node:fs');
 
 const primaryJson=process.env.ARCHIVE_FIREBASE_CREDENTIALS;
+const archiveProjectId=process.env.ARCHIVE_LIBRARY_PROJECT_ID;
 let archiveJson=process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS;
 if(!archiveJson){
   try{archiveJson=readFileSync(
@@ -21,10 +24,12 @@ if(!archiveJson){
     'utf8'
   );}catch{}
 }
-if(!primaryJson||!archiveJson)throw new Error('Set both Firebase credential environment variables before migrating.');
+if(!primaryJson||(!archiveJson&&!archiveProjectId))throw new Error('Set primary credentials and either archive credentials or ARCHIVE_LIBRARY_PROJECT_ID before migrating.');
 
 const primaryApp=initializeApp({credential:cert(JSON.parse(primaryJson))},'migration-primary');
-const archiveApp=initializeApp({credential:cert(JSON.parse(archiveJson))},'migration-archive');
+const archiveApp=archiveJson
+  ? initializeApp({credential:cert(JSON.parse(archiveJson))},'migration-archive')
+  : initializeApp({credential:cert(JSON.parse(primaryJson)),projectId:archiveProjectId},'migration-archive');
 const primary=getFirestore(primaryApp), archive=getFirestore(archiveApp);
 
 async function copyCollection(name){

@@ -6,11 +6,12 @@ const {createHash}=require('node:crypto');
 const {readFileSync}=require('node:fs');
 // The existing Firebase project remains the primary project for accounts,
 // students, roles, and the current storage bucket. Archive records can be
-// moved to a second Firebase project without breaking local/emulator runs:
-// when the second credential is absent, archiveDb intentionally falls back to
-// the primary database until the Render secret is added.
+// moved to a second Firebase project without requiring a second private key:
+// the primary service account can be granted Firestore access to the archive
+// project and reused with an explicit projectId.
 const credential=process.env.ARCHIVE_FIREBASE_CREDENTIALS;
-initializeApp(credential?{credential:cert(JSON.parse(credential))}:undefined);
+const primaryOptions=credential?{credential:cert(JSON.parse(credential))}:undefined;
+initializeApp(primaryOptions);
 const db=getFirestore(), auth=getAuth();
 let archiveCredential=process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS;
 if(!archiveCredential){
@@ -19,11 +20,18 @@ if(!archiveCredential){
     'utf8'
   );}catch{}
 }
-// Keep the archive project opt-in. The credential file may exist before the
-// one-time migration has completed, so it must not change live reads by itself.
+// Keep the archive project opt-in. A dedicated archive credential is preferred
+// when supplied; otherwise ARCHIVE_LIBRARY_PROJECT_ID reuses the primary
+// credential after cross-project Firestore access has been granted.
 const archiveEnabled=process.env.ARCHIVE_LIBRARY_ENABLED==='true';
-const archiveApp=archiveEnabled&&archiveCredential
-  ? initializeApp({credential:cert(JSON.parse(archiveCredential))},'archive-library')
+const archiveProjectId=process.env.ARCHIVE_LIBRARY_PROJECT_ID;
+const archiveApp=archiveEnabled&&(archiveCredential||(archiveProjectId&&credential))
+  ? initializeApp(
+      archiveCredential
+        ? {credential:cert(JSON.parse(archiveCredential))}
+        : {credential:cert(JSON.parse(credential)),projectId:archiveProjectId},
+      'archive-library'
+    )
   : null;
 const archiveDb=archiveApp?getFirestore(archiveApp):db;
 const activeStudentCache=new Map();
