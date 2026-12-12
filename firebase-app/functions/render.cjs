@@ -7,6 +7,7 @@ if(missing.length&&!localEmulators)throw new Error('Missing configuration: '+mis
 const handlers=require('./index.js');
 const {getFirestore}=require('firebase-admin/firestore');
 const {reminderPush}=require('./reminder-push.cjs');
+const migrateArchive=require('./migrate-archive.cjs');
 const app=express();
 app.disable('x-powered-by');
 app.set('trust proxy',1);
@@ -30,5 +31,8 @@ app.use((error,_req,res,_next)=>{
   res.status(large||quota?413:400).json({error:{status:large?'RESOURCE_EXHAUSTED':quota?'RESOURCE_EXHAUSTED':'INTERNAL',message:large?'حجم الملف أكبر من المسموح.':quota?'تم تجاوز حصة قراءة قاعدة البيانات اليومية. ستعود الخدمة بعد إعادة ضبط الحصة.':'تعذّر تنفيذ الطلب الآن.'}});
 });
 const server=app.listen(Number(process.env.PORT||10000),'0.0.0.0');
+if(process.env.ARCHIVE_RUN_MIGRATION==='true'){
+  migrateArchive().then(()=>console.log('Archive migration completed.')).catch(error=>console.error('Archive migration failed:',error));
+}
 process.on('SIGTERM',()=>server.close(()=>process.exit(0)));
 

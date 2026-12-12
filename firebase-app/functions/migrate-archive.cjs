@@ -52,4 +52,5 @@ async function main(){
   await copyCollection('imageFingerprints');
   console.log('Migration complete. Original documents were not deleted.');
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports=main;
+if(require.main===module)main().catch(error=>{console.error(error);process.exitCode=1;});
