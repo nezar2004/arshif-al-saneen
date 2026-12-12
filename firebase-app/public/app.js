@@ -200,7 +200,7 @@ function login(staff=false,activate=false){
     staff?'استخدم البريد الإلكتروني المخصص لحساب الإدارة.':activate?'أدخل بريد التسجيل وكلمة المرور لمتابعة التفعيل.':'استخدم بريدك الجامعي وكلمة المرور للوصول إلى موادك.');
   const report=message(body), form=node('form');
   if(staff) field(form,'البريد الإلكتروني','email',emailAttrs);
-  else field(form,'الرقم الجامعي أو البريد الجامعي','email',{type:'text',autocomplete:'username',dir:'ltr',maxlength:254,placeholder:'5837194062 أو 5837194062@ses.yu.edu.jo'});
+  else field(form,'الرقم الجامعي أو البريد الجامعي','email',{type:'text',autocomplete:'username',dir:'ltr',maxlength:254,placeholder:'5837194062'});
   field(form,'كلمة المرور','password',{...passAttrs,autocomplete:'current-password'});
   submit(form,'تسجيل الدخول',async data=>{
     const loginId=data.email.trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776));
