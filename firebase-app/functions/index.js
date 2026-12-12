@@ -3,9 +3,19 @@ const {initializeApp,cert}=require('firebase-admin/app');
 const {getAuth}=require('firebase-admin/auth');
 const {getFirestore,Timestamp,FieldValue}=require('firebase-admin/firestore');
 const {createHash}=require('node:crypto');
+// The existing Firebase project remains the primary project for accounts,
+// students, roles, and the current storage bucket. Archive records can be
+// moved to a second Firebase project without breaking local/emulator runs:
+// when the second credential is absent, archiveDb intentionally falls back to
+// the primary database until the Render secret is added.
 const credential=process.env.ARCHIVE_FIREBASE_CREDENTIALS;
 initializeApp(credential?{credential:cert(JSON.parse(credential))}:undefined);
 const db=getFirestore(), auth=getAuth();
+const archiveCredential=process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS;
+const archiveApp=archiveCredential
+  ? initializeApp({credential:cert(JSON.parse(archiveCredential))},'archive-library')
+  : null;
+const archiveDb=archiveApp?getFirestore(archiveApp):db;
 const activeStudentCache=new Map();
 let libraryCatalogCache=null,libraryCatalogPromise=null;
 const quotaExceeded=error=>Number(error?.code)===8||/quota exceeded|resource_exhausted/i.test(`${error?.details??''} ${error?.message??''} ${String(error)}`);
@@ -165,7 +175,7 @@ exports.management=onCall({maxInstances:5},async request=>{
   if(data.action==='directory'){
     const [roles,students,subjects,years,examBatches]=await Promise.all([
       db.collection('roles').get(),db.collection('students').get(),db.collection('subjects').get(),
-      db.collection('years').get(),db.collection('examBatches').get()
+      db.collection('years').get(),archiveDb.collection('examBatches').get()
     ]);
     const pack=snap=>snap.docs.map(doc=>{
       const value=doc.data(),createdAt=value.createdAt?.toMillis?.();
@@ -181,7 +191,7 @@ exports.management=onCall({maxInstances:5},async request=>{
       invalid('بيانات الصورة غير صالحة.');
     const bytes=Buffer.from(data.content,'base64');
     if(!bytes.length||bytes.length>10485760)invalid('حجم الصورة يتجاوز ١٠ ميغابايت.');
-    if((await db.doc('examBatches/'+data.batch).get()).exists)throw new HttpsError('already-exists','هذه الدفعة محفوظة بالفعل.');
+    if((await archiveDb.doc('examBatches/'+data.batch).get()).exists)throw new HttpsError('already-exists','هذه الدفعة محفوظة بالفعل.');
     const path='exam-images/'+uid+'/'+data.batch+'/'+data.name;
     const object=bucket().file(path);
     try{await object.save(bytes,{contentType:data.type,resumable:false,ifAbsent:true});}
@@ -205,7 +215,7 @@ exports.management=onCall({maxInstances:5},async request=>{
     const files=data.files;
     if(!title||!Array.isArray(files)||!files.length||files.length>20||new Set(files).size!==files.length||
       files.some(name=>typeof name!=='string'||!/^([a-f0-9-]{36})\.(jpg|png|webp)$/.test(name))) invalid('أدخل عنوانًا واختر من صورة إلى ٢٠ صورة.');
-    const ref=db.doc('examBatches/'+data.batch);
+    const ref=archiveDb.doc('examBatches/'+data.batch);
     const paths=files.map(name=>'exam-images/'+uid+'/'+data.batch+'/'+name);
     const hashes=[];
     try {
@@ -227,15 +237,15 @@ exports.management=onCall({maxInstances:5},async request=>{
         }
       }
       if(new Set(hashes).size!==hashes.length)throw new HttpsError('already-exists','توجد صور مكررة داخل الدفعة نفسها. احذف النسخة المكررة ثم أعد المحاولة.');
-      const fingerprintRefs=hashes.map(hash=>db.doc('imageFingerprints/'+hash));
-      await db.runTransaction(async tx=>{
-        const reads=[db.doc('subjects/'+data.subject),ref];
-        if(year)reads.push(db.doc('years/'+year));
-        reads.push(...fingerprintRefs);
-        const snapshots=await tx.getAll(...reads);
-        const subject=snapshots[0], existing=snapshots[1];
-        const yearRecord=year?snapshots[2]:null;
-        const fingerprints=snapshots.slice(year?3:2);
+      const fingerprintRefs=hashes.map(hash=>archiveDb.doc('imageFingerprints/'+hash));
+      const [subject,yearRecord]=await db.getAll(
+        db.doc('subjects/'+data.subject),
+        year?db.doc('years/'+year):db.doc('__unused__/__unused__')
+      );
+      await archiveDb.runTransaction(async tx=>{
+        const snapshots=await tx.getAll(ref,...fingerprintRefs);
+        const existing=snapshots[0];
+        const fingerprints=snapshots.slice(1);
         if(existing.exists){
           const old=existing.data();
           if(old.uploader!==uid||JSON.stringify(old.files)!==JSON.stringify(paths))throw new HttpsError('already-exists','هذه الدفعة موجودة.');
@@ -321,10 +331,12 @@ exports.management=onCall({maxInstances:5},async request=>{
     const id=data.subject;
     if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id))invalid('اختر مادة صالحة.');
     const ref=db.doc('subjects/'+id);
+    const [exams,summaries]=await Promise.all([
+      archiveDb.collection('examBatches').where('subject','==',id).limit(1).get(),
+      db.collection('summaries').where('subject','==',id).limit(1).get()
+    ]);
     await db.runTransaction(async tx=>{
       if(!(await tx.get(ref)).exists)return;
-      const exams=await tx.get(db.collection('examBatches').where('subject','==',id).limit(1));
-      const summaries=await tx.get(db.collection('summaries').where('subject','==',id).limit(1));
       if(!exams.empty||!summaries.empty)
         throw new HttpsError('failed-precondition','المادة مرتبطة بامتحانات أو ملخصات. استخدم الأرشفة لإخفائها عن الطلاب.');
       tx.delete(ref);
@@ -418,7 +430,7 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
       if(!libraryCatalogPromise)libraryCatalogPromise=(async()=>{
         const [subjects,items]=await Promise.all([
           db.collection('subjects').where('active','==',true).select('name','section').get(),
-          db.collection('examBatches').select('title','subject','year','term','kind','files','createdAt','views','sourceOrder').get()
+          archiveDb.collection('examBatches').select('title','subject','year','term','kind','files','createdAt','views','sourceOrder').get()
         ]);
         const active=new Set(subjects.docs.map(doc=>doc.id));
         const exams=items.docs.flatMap(doc=>{
@@ -455,7 +467,7 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
   <text x="240" y="72" direction="rtl" font-size="${Math.min(42,Math.max(10,Math.floor(750/Array.from(profile.fullName).length)))}">${escapeXml(profile.fullName)}</text>
   <text x="240" y="119" direction="ltr">${escapeXml(profile.number)}</text></g>
   </pattern></defs><rect width="100%" height="100%" fill="url(#mark)"/></svg>`);
-  const examRef=db.doc('examBatches/'+data.id);
+  const examRef=archiveDb.doc('examBatches/'+data.id);
   const seen=examRef.collection('uniqueViews').doc(request.auth.uid);
   const [marked]=await Promise.all([
     sharp(scaled,{raw:{width,height,channels:info.channels}}).composite([{input:svg}]).jpeg({quality:84}).toBuffer(),
@@ -473,7 +485,7 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
 });
 async function scopedExam(id){
   if(typeof id!=='string'||!uuid.test(id))invalid('اختر امتحانًا صالحًا.');
-  const exam=(await db.doc('examBatches/'+id).get()).data();
+  const exam=(await archiveDb.doc('examBatches/'+id).get()).data();
   if(!exam||(await db.doc('subjects/'+exam.subject).get()).data()?.active!==true)
     throw new HttpsError('permission-denied','هذا الامتحان غير متاح لحسابك.');
   return exam;

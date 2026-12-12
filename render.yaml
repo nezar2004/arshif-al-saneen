@@ -13,6 +13,10 @@ services:
         value: 22.16.0
       - key: ARCHIVE_FIREBASE_CREDENTIALS
         sync: false
+      # Optional second Firebase service-account JSON. Until it is added,
+      # archive reads/writes safely fall back to the primary project.
+      - key: ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS
+        sync: false
       - key: ARCHIVE_WEB_API_KEY
         sync: false
       - key: ARCHIVE_SUPABASE_URL
