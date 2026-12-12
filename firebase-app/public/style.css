@@ -29,6 +29,22 @@
 @keyframes announcement-scroll{0%,12%{transform:translateX(-50%)}100%{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.announcement-track{white-space:nowrap;animation:none}}
 
+/* On phones, keep account and study navigation behind one compact menu. */
+.mobile-menu-marker,.mobile-nav-marker{display:none}
+.mobile-menu-toggle,.mobile-menu{display:none}
+@media(max-width:700px){
+  .bar{width:calc(100% - 24px);min-height:68px;padding-block:8px;gap:8px}
+  .bar .brand{order:1}
+  .bar #theme{order:2}
+  .bar .mobile-menu-toggle{order:3;display:inline-grid;place-items:center;width:48px;padding:0;background:var(--surface);border-color:var(--line);font-size:1.35rem;line-height:1}
+  .bar .mobile-menu{order:10;flex:1 0 100%;width:100%;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--wash);box-shadow:var(--shadow)}
+  .bar .mobile-menu[hidden]{display:none}
+  .mobile-menu-content{display:grid;gap:8px}
+  .mobile-menu-content>button{width:100%}
+  .mobile-menu-content nav{display:grid;width:100%;gap:8px;margin:0;padding:0;background:transparent}
+  .mobile-menu-content nav button{width:100%;min-height:46px}
+}
+
 
 .warning-trigger{width:44px;height:44px;padding:0;border-radius:50%;display:inline-grid;place-items:center;background:color-mix(in srgb,var(--warning) 17%,var(--surface));border-color:color-mix(in srgb,var(--warning) 55%,var(--line));color:var(--warning);font-weight:800;font-size:1.15rem}
 .warning-trigger:hover{background:color-mix(in srgb,var(--warning) 27%,var(--surface))}

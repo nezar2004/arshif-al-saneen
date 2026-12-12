@@ -308,6 +308,30 @@ function reset(){
   },report);body.append(form);appendLinks(body,link('العودة إلى الدخول','/'));
 }
 const session=()=>new Promise(resolve=>{const stop=onAuthStateChanged(auth,user=>{stop();resolve(user);});});
+function installMobileMenu({header,exit,nav}){
+  if(!header||!exit||!nav||header.querySelector('.mobile-menu-toggle'))return;
+  const exitMarker=node('span','',{class:'mobile-menu-marker'}),navMarker=node('span','',{class:'mobile-nav-marker'});
+  header.insertBefore(exitMarker,exit);
+  nav.parentNode.insertBefore(navMarker,nav);
+  const toggle=node('button','☰',{type:'button',class:'mobile-menu-toggle','aria-label':'فتح القائمة','aria-expanded':'false','aria-controls':'mobile-menu'});
+  const menu=node('div','',{class:'mobile-menu',id:'mobile-menu',hidden:''});
+  const content=node('div','',{class:'mobile-menu-content'});
+  menu.append(content);header.append(toggle,menu);
+  const media=matchMedia('(max-width:700px)');
+  const close=()=>{menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','فتح القائمة');};
+  const place=()=>{
+    const mobile=media.matches;
+    if(mobile){content.append(exit,nav);}
+    else{exitMarker.after(exit);navMarker.after(nav);close();}
+  };
+  toggle.onclick=()=>{
+    const open=menu.hidden;
+    menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+    toggle.setAttribute('aria-label',open?'إغلاق القائمة':'فتح القائمة');
+  };
+  nav.addEventListener('click',()=>{if(media.matches)close();});
+  media.addEventListener?.('change',place);window.addEventListener('resize',place,{passive:true});place();
+}
 async function verify(){
   const body=formFrame('فعّل بريدك الإلكتروني','افتح رابط التفعيل في بريدك، ثم ارجع وأكمل التسجيل.');
   const report=message(body);
@@ -349,11 +373,13 @@ async function dashboard(staff){
     }
     const exit=node('button','تسجيل الخروج',{type:'button'});
     exit.onclick=async()=>{await signOut(auth);location.assign(staff?'/staff':'/');};
-    document.querySelector('.bar').append(exit);
+    const header=document.querySelector('.bar');
+    header.append(exit);
     if(staff){
       await adminWorkspace({main,role:role.role,user,db,auth,storage,
         manage:async data=>(await httpsCallable(functions,'management')(data)).data,
         community:async data=>(await httpsCallable(functions,'community')(data)).data,node,field,message,submit});
+      installMobileMenu({header,exit,nav:main.querySelector('nav[aria-label="أقسام الإدارة"]')});
       return;
     }
     const warning=await retryRequest(()=>account({action:'warningStatus'}));
@@ -373,6 +399,7 @@ async function dashboard(staff){
       reminders:async data=>(await retryRequest(()=>httpsCallable(functions,'reminders')(data))).data,
       library:async data=>(await retryRequest(()=>httpsCallable(functions,'library')(data))).data,
       community:async data=>(await retryRequest(()=>httpsCallable(functions,'community')(data))).data});
+    installMobileMenu({header,exit,nav:main.querySelector('nav[aria-label="أدوات الطالب"]')});
   }catch(error){
     report(explain(error),true);
     const retry=node('button','إعادة المحاولة',{type:'button',class:'primary'});
