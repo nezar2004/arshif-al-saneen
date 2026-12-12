@@ -157,5 +157,5 @@
 
 /* Keep the interactive tree inside its page; only the tree itself may scroll
    when a phone cannot show readable cards at once. */
-.official-plan,.cis-tree-page{min-width:0;max-width:100%}
+.official-plan,.interactive-plan,.cis-tree-page{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
 .cis-tree-page .cis-tree-wrap{max-width:100%;overflow-y:hidden;overscroll-behavior-inline:contain}
