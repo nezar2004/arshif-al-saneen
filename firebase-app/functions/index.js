@@ -542,24 +542,25 @@ exports.reminders=onCall({maxInstances:5},async request=>{
 exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async request=>{
   try{
     const data=request.data??{};
+    console.log(JSON.stringify({libraryRequest:'received',action:data.action??null,archiveProject:archiveApp?.options?.projectId??null}));
     if(!request.auth?.token?.email_verified)throw new HttpsError('permission-denied','سجّل دخول الطالب أولًا.');
     if(data.action==='list'){
       if(libraryCatalogCache&&libraryCatalogCache.expiresAt>Date.now())return libraryCatalogCache.value;
       if(!libraryCatalogPromise)libraryCatalogPromise=(async()=>{
-        const [subjects,items]=await Promise.all([
-          archiveLibraryCatalog(),
-          archiveDb.collection('examBatches').select('title','subject','year','term','kind','files','createdAt','views','sourceOrder').get()
-        ]);
-        console.log(JSON.stringify({libraryList:'loaded',subjectCount:subjects.length,batchCount:items.size,archiveProject:archiveApp?.options?.projectId??null}));
-        const active=new Set(subjects.map(item=>item.id));
+        const items=await archiveDb.collection('examBatches').select('title','subject','subjectName','section','year','term','kind','files','createdAt','views','sourceOrder').get();
+        const subjectsById=new Map();
         const exams=items.docs.flatMap(doc=>{
-            const {title,subject,year,term,kind,files,createdAt,views,sourceOrder}=doc.data()||{};
-            if(!active.has(subject))return [];
+            const {title,subject,subjectName,section,year,term,kind,files,createdAt,views,sourceOrder}=doc.data()||{};
+            const subjectId=String(subject??'').trim();
+            if(!subjectId)return [];
+            if(!subjectsById.has(subjectId))subjectsById.set(subjectId,{id:subjectId,name:text(subjectName,180)||subjectId,section:text(section,160)||subjectSectionFromId(subjectId),active:true});
             const fileList=Array.isArray(files)?files:[];
             const createdAtMs=typeof createdAt?.toMillis==='function'?createdAt.toMillis():Number(createdAt)||0;
             if(!fileList.length)return [];
-            return [{id:doc.id,title,subject,year,term,kind,count:fileList.length,createdAt:createdAtMs,views:Number(views)||0,sourceOrder:sourceOrder??null}];
+            return [{id:doc.id,title,subject:subjectId,year,term,kind,count:fileList.length,createdAt:createdAtMs,views:Number(views)||0,sourceOrder:sourceOrder??null}];
         });
+        const subjects=[...subjectsById.values()];
+        console.log(JSON.stringify({libraryList:'loaded',subjectCount:subjects.length,batchCount:items.size,examCount:exams.length,archiveProject:archiveApp?.options?.projectId??null}));
         return {exams:exams.sort((a,b)=>a.sourceOrder!==null&&b.sourceOrder!==null?
           a.sourceOrder-b.sourceOrder:a.sourceOrder===null&&b.sourceOrder!==null?-1:
           b.sourceOrder===null&&a.sourceOrder!==null?1:b.createdAt-a.createdAt),
