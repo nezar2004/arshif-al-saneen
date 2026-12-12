@@ -248,10 +248,10 @@ exports.management=onCall({maxInstances:5},async request=>{
       }
       if(new Set(hashes).size!==hashes.length)throw new HttpsError('already-exists','توجد صور مكررة داخل الدفعة نفسها. احذف النسخة المكررة ثم أعد المحاولة.');
       const fingerprintRefs=hashes.map(hash=>archiveDb.doc('imageFingerprints/'+hash));
-      const [subject,yearRecord]=await db.getAll(
-        db.doc('subjects/'+data.subject),
-        year?db.doc('years/'+year):db.doc('__unused__/__unused__')
-      );
+      const subject=db.doc('subjects/'+data.subject);
+      const [subjectSnapshot,yearRecord]=year
+        ? await db.getAll(subject,db.doc('years/'+year))
+        : [await subject.get(),null];
       await archiveDb.runTransaction(async tx=>{
         const snapshots=await tx.getAll(ref,...fingerprintRefs);
         const existing=snapshots[0];
@@ -263,8 +263,8 @@ exports.management=onCall({maxInstances:5},async request=>{
           return;
         }
         if(fingerprints.some(snapshot=>snapshot.exists))throw new HttpsError('already-exists','إحدى الصور مكررة مسبقًا في الأرشيف. احذفها ثم أعد رفع الدفعة.');
-        if(subject.data()?.active!==true||(year&&yearRecord.data()?.active!==true))invalid('اختر مادة مفعّلة وسنة مفعّلة إن حدّدتها.');
-        if(section&&subjectSection(subject.data())!==section)invalid('القسم لا يطابق المادة المختارة.');
+        if(subjectSnapshot.data()?.active!==true||(year&&yearRecord.data()?.active!==true))invalid('اختر مادة مفعّلة وسنة مفعّلة إن حدّدتها.');
+        if(section&&subjectSection(subjectSnapshot.data())!==section)invalid('القسم لا يطابق المادة المختارة.');
         tx.create(ref,{title,subject:data.subject,year,term,kind:data.kind,files:paths,imageHashes:hashes,uploader:uid,createdAt:Timestamp.now()});
         fingerprintRefs.forEach((fingerprintRef,index)=>tx.create(fingerprintRef,{path:paths[index],batch:data.batch,createdAt:Timestamp.now()}));
       });
