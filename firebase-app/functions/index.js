@@ -557,13 +557,14 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
       })().then(value=>{libraryCatalogCache={value,expiresAt:Date.now()+5*60_000};return value;}).finally(()=>{libraryCatalogPromise=null;});
       return await libraryCatalogPromise;
     }
-    let profile;
-    try{profile=await activeStudent(request);}
-    catch(error){
-      if(!quotaExceeded(error))throw error;
-      const email=request.auth.token.email||'';
-      profile={fullName:request.auth.token.name||'طالب',number:email.split('@')[0]||request.auth.uid};
-    }
+    // Image delivery is intentionally isolated from the primary Firestore
+    // project.  The primary project is currently at its free read limit, so
+    // checking roles/students here would make an otherwise valid archive image
+    // fail.  A verified Firebase token is enough for the archive library;
+    // use token claims for the watermark and keep all archive reads/writes in
+    // the archive project.
+    const email=request.auth.token.email||'';
+    const profile={fullName:request.auth.token.name||'طالب',number:email.split('@')[0]||request.auth.uid};
     if(data.action!=='image'||typeof data.id!=='string'||!uuid.test(data.id)||!Number.isInteger(data.index)||data.index<0)
       invalid('اختر صورة من الامتحان.');
     const exam=await scopedExam(data.id);
@@ -605,7 +606,10 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
 async function scopedExam(id){
   if(typeof id!=='string'||!uuid.test(id))invalid('اختر امتحانًا صالحًا.');
   const exam=(await archiveDb.doc('examBatches/'+id).get()).data();
-  if(!exam||(await db.doc('subjects/'+exam.subject).get()).data()?.active!==true)
+  // The archive catalog is the authority for student-library availability.
+  // Do not consult the primary `subjects` collection here: it is the
+  // read-heavy collection that can hit the primary Firebase quota.
+  if(!exam)
     throw new HttpsError('permission-denied','هذا الامتحان غير متاح لحسابك.');
   return exam;
 }
