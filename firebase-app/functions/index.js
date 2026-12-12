@@ -3,6 +3,7 @@ const {initializeApp,cert}=require('firebase-admin/app');
 const {getAuth}=require('firebase-admin/auth');
 const {getFirestore,Timestamp,FieldValue}=require('firebase-admin/firestore');
 const {createHash}=require('node:crypto');
+const {readFileSync}=require('node:fs');
 // The existing Firebase project remains the primary project for accounts,
 // students, roles, and the current storage bucket. Archive records can be
 // moved to a second Firebase project without breaking local/emulator runs:
@@ -11,7 +12,13 @@ const {createHash}=require('node:crypto');
 const credential=process.env.ARCHIVE_FIREBASE_CREDENTIALS;
 initializeApp(credential?{credential:cert(JSON.parse(credential))}:undefined);
 const db=getFirestore(), auth=getAuth();
-const archiveCredential=process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS;
+let archiveCredential=process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS;
+if(!archiveCredential){
+  try{archiveCredential=readFileSync(
+    process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS_FILE||'/etc/secrets/archive-library-service-account.json',
+    'utf8'
+  );}catch{}
+}
 const archiveApp=archiveCredential
   ? initializeApp({credential:cert(JSON.parse(archiveCredential))},'archive-library')
   : null;
