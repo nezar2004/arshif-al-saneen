@@ -32,6 +32,7 @@ const archiveApp=archiveEnabled&&archiveCredentialOptions
   ? initializeApp(archiveCredentialOptions,'archive-library')
   : null;
 const archiveDb=archiveApp?getFirestore(archiveApp):db;
+console.log(JSON.stringify({archiveEnabled,archiveTargetProject:archiveApp?.options?.projectId??null,archiveUsesPrimary:archiveDb===db}));
 const activeStudentCache=new Map();
 let libraryCatalogCache=null,libraryCatalogPromise=null;
 let archiveSubjectCache=null,archiveSubjectPromise=null;
