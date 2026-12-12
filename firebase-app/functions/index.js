@@ -32,7 +32,14 @@ const archiveApp=archiveEnabled&&archiveCredentialOptions
   ? initializeApp(archiveCredentialOptions,'archive-library')
   : null;
 const archiveDb=archiveApp?getFirestore(archiveApp):db;
-console.log(JSON.stringify({archiveEnabled,archiveTargetProject:archiveApp?.options?.projectId??null,archiveUsesPrimary:archiveDb===db}));
+let archiveCredentialProject=null;
+try{archiveCredentialProject=JSON.parse(archiveCredential||'{}').project_id||null;}catch{}
+console.log(JSON.stringify({archiveEnabled,archiveTargetProject:archiveApp?.options?.projectId??null,archiveCredentialProject,archiveUsesPrimary:archiveDb===db}));
+if(archiveApp){
+  archiveDb.collection('examBatches').limit(1).get()
+    .then(snapshot=>console.log(JSON.stringify({archiveProbe:'ok',archiveProbeSize:snapshot.size})))
+    .catch(error=>console.error(JSON.stringify({archiveProbe:'error',code:error?.code??null,details:error?.details||error?.message||String(error)})));
+}
 const activeStudentCache=new Map();
 let libraryCatalogCache=null,libraryCatalogPromise=null;
 let archiveSubjectCache=null,archiveSubjectPromise=null;
