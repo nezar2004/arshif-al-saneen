@@ -19,7 +19,10 @@ if(!archiveCredential){
     'utf8'
   );}catch{}
 }
-const archiveApp=archiveCredential
+// Keep the archive project opt-in. The credential file may exist before the
+// one-time migration has completed, so it must not change live reads by itself.
+const archiveEnabled=process.env.ARCHIVE_LIBRARY_ENABLED==='true';
+const archiveApp=archiveEnabled&&archiveCredential
   ? initializeApp({credential:cert(JSON.parse(archiveCredential))},'archive-library')
   : null;
 const archiveDb=archiveApp?getFirestore(archiveApp):db;
