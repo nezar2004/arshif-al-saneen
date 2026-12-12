@@ -21,6 +21,8 @@ for(const name of ['accounts','management','library','community','reminders','an
 }
 app.post('/internal/reminders',reminderPush({db:getFirestore()}).dispatch);
 const publicDir=path.join(__dirname,'../public');
+// Serve the single-page app for account activation routes.
+app.get(/^\/(?:first-login\/?|set-password\/?)$/,_req,res=>res.sendFile(path.join(publicDir,'index.html')));
 app.use(express.static(publicDir,{index:false}));
 app.get(/^\/(?:|register\/?|activate\/?|verify\/?|reset\/?|staff\/?|library\/?|workspace\/?)$/,(_req,res)=>res.sendFile(path.join(publicDir,'index.html')));
 app.use((_req,res)=>res.sendStatus(404));
