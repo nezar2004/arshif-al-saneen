@@ -481,7 +481,7 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
   const seen=examRef.collection('uniqueViews').doc(request.auth.uid);
   const [marked]=await Promise.all([
     sharp(scaled,{raw:{width,height,channels:info.channels}}).composite([{input:svg}]).jpeg({quality:84}).toBuffer(),
-    db.runTransaction(async tx=>{
+    archiveDb.runTransaction(async tx=>{
     if((await tx.get(seen)).exists)return;
     tx.create(seen,{at:Timestamp.now()});
     tx.update(examRef,{views:FieldValue.increment(1)});
