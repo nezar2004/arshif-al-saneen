@@ -132,6 +132,29 @@ exports.accounts=onCall({maxInstances:5},async request=>{
     return {status:'pending',type:warning.type,message:warning.message,deadlineAt};
   }
   if(!key&&!process.env.FIREBASE_AUTH_EMULATOR_HOST) throw new HttpsError('failed-precondition','إعداد Firebase غير مكتمل.');
+  if(data.action==='firstLoginStart'){
+    const number=numberOf(data.number);
+    await throttle(request,'firstLoginStart',number);
+    const entry=(await db.doc('studentNumbers/'+number).get()).data();
+    const record=entry?.uid?(await db.doc('roles/'+entry.uid).get()).data():null;
+    let user;
+    try{user=entry?.uid?await auth.getUser(entry.uid):null;}catch(error){if(error.code!=='auth/user-not-found')throw error;}
+    if(!entry||record?.role!=='student'||record.active!==true||record.firstLogin!==true||!user||user.disabled||!user.emailVerified)
+      throw new HttpsError('unauthenticated','لا يوجد حساب طالب مفعّل ينتظر إنشاء كلمة المرور بهذا الرقم.');
+    return {token:await auth.createCustomToken(entry.uid)};
+  }
+  if(data.action==='setInitialPassword'){
+    const uid=request.auth?.uid;
+    if(!uid)throw new HttpsError('unauthenticated','ابدأ تفعيل الحساب من صفحة تفعيل حساب جديد.');
+    if(!validPassword(data.password)||data.confirm!==data.password)invalid('تحقّق من شروط كلمة المرور وتطابقها.');
+    const roleRef=db.doc('roles/'+uid), role=(await roleRef.get()).data();
+    if(role?.role!=='student'||role.active!==true||role.firstLogin!==true)
+      throw new HttpsError('failed-precondition','هذا الحساب لا يحتاج إلى إنشاء كلمة مرور من هذه الصفحة.');
+    await auth.updateUser(uid,{password:data.password,emailVerified:true,disabled:false});
+    await roleRef.update({firstLogin:false,firstLoginAt:Timestamp.now()});
+    activeStudentCache.delete(uid);
+    return {ok:true};
+  }
   if(!['register','login'].includes(data.action)) invalid('الطلب غير صالح.');
   const number=numberOf(data.number);
   if(typeof data.password!=='string'||!data.password||data.password.length>128) invalid('أدخل كلمة مرور صالحة.');
@@ -275,6 +298,38 @@ exports.management=onCall({maxInstances:5},async request=>{
     }
   }
   if(!['owner','assistant'].includes(role))throw new HttpsError('permission-denied','هذه العملية لصاحب الموقع أو المساعدين.');
+  if(data.action==='createStudent'){
+    const number=numberOf(data.number), fullName=text(data.fullName,120).replace(/\s+/g,' ');
+    if(!validFullName(fullName))invalid('اكتب اسمًا كاملًا صحيحًا من كلمتين على الأقل، باستخدام الأحرف فقط.');
+    const gender=['female','male','undisclosed'].includes(data.gender)?data.gender:'undisclosed';
+    const birth=text(data.birth,10);
+    if(birth){
+      const date=Date.parse(birth+'T00:00:00Z');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(birth)||!Number.isFinite(date)||birth<'1900-01-01'||date>Date.now()||new Date(date).toISOString().slice(0,10)!==birth)
+        invalid('أدخل تاريخ ميلاد صحيحًا أو اتركه فارغًا.');
+    }
+    const choices=Array.isArray(data.subjects)?[...new Set(data.subjects)]:[];
+    if(choices.length>30||choices.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))invalid('اختيارات المواد غير صالحة.');
+    const subjectSnapshots=choices.length?await db.getAll(...choices.map(id=>db.doc('subjects/'+id))):[];
+    if(subjectSnapshots.some(snap=>snap.data()?.active!==true))invalid('إحدى المواد المختارة غير متاحة.');
+    const email=number+'@ses.yu.edu.jo', index=db.doc('studentNumbers/'+number);
+    if((await index.get()).exists)throw new HttpsError('already-exists','هذا الرقم الجامعي مرتبط بحساب.');
+    let created;
+    try{
+      created=await auth.createUser({email,emailVerified:true,disabled:false,displayName:fullName,password:randomBytes(32).toString('base64url')+'aA!3'});
+      const now=Timestamp.now(), profile=db.doc('students/'+created.uid), roleRef=db.doc('roles/'+created.uid);
+      await db.runTransaction(async tx=>{
+        if((await tx.get(index)).exists)throw new HttpsError('already-exists','هذا الرقم الجامعي مرتبط بحساب.');
+        tx.create(index,{uid:created.uid,email});
+        tx.create(profile,{number,fullName,email,gender,birth,subjects:choices,createdAt:now,createdBy:request.auth.uid});
+        tx.create(roleRef,{role:'student',active:true,firstLogin:true,email,createdAt:now,createdBy:request.auth.uid});
+      });
+    }catch(error){
+      if(created)await auth.deleteUser(created.uid).catch(()=>{});
+      throw error;
+    }
+    return {ok:true,number,email};
+  }
   if(data.action==='saveSubject'){
     const name=text(data.name,120), section=text(data.section,160), id=text(data.id,80);
     if(!name||!section)invalid('أدخل اسم المادة والقسم.');

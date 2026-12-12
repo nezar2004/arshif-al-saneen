@@ -4,7 +4,7 @@ import {getFirestore,connectFirestoreEmulator,collection,query,where,getDocs,doc
 import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
 import {getStorage,connectStorageEmulator} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 import {production} from '/config.js';
-import {adminWorkspace} from '/admin.js?v=summary-packages3';
+import {adminWorkspace} from '/admin.js?v=summary-packages4';
 import {groupSubjects,normalize,studyWorkspace} from '/study.js?v=planner10';
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 const main=document.querySelector('#main'), theme=document.querySelector('#theme');
@@ -49,7 +49,7 @@ function formFrame(title,description){
   main.querySelector(route==='/staff'?'nav a:last-child':'nav a:first-child').setAttribute('aria-current','page');
   const body=main.querySelector('#body');
   body.append(node('h1',title),node('p',description,{class:'muted'}));
-  if(['/','/staff','/register','/activate','/reset','/verify'].includes(route)){
+  if(['/','/staff','/register','/activate','/reset','/verify','/first-login','/set-password'].includes(route)){
     const banner=announcementBar(cachedAnnouncement());
     body.prepend(banner);
     // Do not make the first paint wait on the free Render instance or a
@@ -103,7 +103,7 @@ async function updateAnnouncement(target){
     // admin has temporarily disabled the editable announcement. The default
     // text and Gaza prayer are still useful before a student signs in.
     if(result?.active===false){
-      if(['/','/staff','/register','/activate','/reset','/verify'].includes(route))return;
+    if(['/','/staff','/register','/activate','/reset','/verify','/first-login','/set-password'].includes(route))return;
       target.remove();
       return;
     }
@@ -200,10 +200,12 @@ function login(staff=false,activate=false){
     staff?'استخدم البريد الإلكتروني المخصص لحساب الإدارة.':activate?'أدخل بريد التسجيل وكلمة المرور لمتابعة التفعيل.':'استخدم بريدك الجامعي وكلمة المرور للوصول إلى موادك.');
   const report=message(body), form=node('form');
   if(staff) field(form,'البريد الإلكتروني','email',emailAttrs);
-  else universityEmailField(form);
+  else field(form,'الرقم الجامعي أو البريد الجامعي','email',{type:'text',autocomplete:'username',dir:'ltr',maxlength:254,placeholder:'5837194062 أو 5837194062@ses.yu.edu.jo'});
   field(form,'كلمة المرور','password',{...passAttrs,autocomplete:'current-password'});
   submit(form,'تسجيل الدخول',async data=>{
-    const credential=await signInWithEmailAndPassword(auth,data.email.trim().toLowerCase(),data.password);
+    const loginId=data.email.trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776));
+    const email=staff?loginId.toLowerCase():/^\d{1,20}$/.test(loginId)?loginId+'@ses.yu.edu.jo':loginId.toLowerCase();
+    const credential=await signInWithEmailAndPassword(auth,email,data.password);
     if(activate||(!staff&&!credential.user.emailVerified)){location.assign('/verify');return;}
     if(staff&&!credential.user.emailVerified){
       try{await sendEmailVerification(credential.user);report('تم طلب إرسال رابط التفعيل. افتحه ثم سجّل الدخول مجددًا.');}
@@ -218,7 +220,35 @@ function login(staff=false,activate=false){
     location.assign(staff?'/workspace':'/library');
   },report);
   body.append(form);
-  if(!staff)appendLinks(body,link('نسيت كلمة المرور؟','/reset'),link('إنشاء حساب طالب','/register'),link('متابعة التفعيل','/activate'));
+  if(!staff)appendLinks(body,link('نسيت كلمة المرور؟','/reset'),link('إنشاء حساب طالب','/register'),link('تفعيل حساب جديد','/first-login'),link('متابعة التفعيل','/activate'));
+}
+async function firstLogin(){
+  const body=formFrame('تفعيل حساب جديد','أدخل الرقم الجامعي الذي أضافه صاحب الموقع، ثم أنشئ كلمة مرور لحسابك.');
+  const report=message(body),form=node('form');
+  field(form,'الرقم الجامعي','number',numAttrs);
+  submit(form,'متابعة إنشاء كلمة المرور',async({number})=>{
+    await signOut(auth).catch(()=>{});
+    const {token}=await account({action:'firstLoginStart',number});
+    await signInWithCustomToken(auth,token);
+    location.assign('/set-password');
+  },report);
+  body.append(form);
+  appendLinks(body,link('العودة إلى دخول الطالب','/'));
+}
+function setPassword(){
+  const body=formFrame('إنشاء كلمة المرور','اختر كلمة مرور قوية لحسابك، ثم استخدمها مع رقمك الجامعي في الدخول.');
+  const report=message(body),form=node('form');
+  const pwd=field(form,'كلمة المرور','password',{...passAttrs,autocomplete:'new-password',minlength:8,'aria-describedby':'rules'});
+  field(form,'تأكيد كلمة المرور','confirm',{...passAttrs,autocomplete:'new-password',minlength:8});
+  const rules=node('ul','',{class:'rules',id:'rules'});
+  const progress=()=>rules.replaceChildren(...checks.map(([title,check])=>node('li',title,{'data-met':String(check(pwd.value))})));
+  pwd.addEventListener('input',progress);progress();form.append(rules);
+  submit(form,'حفظ كلمة المرور والدخول',async data=>{
+    if(!checks.every(([,check])=>check(data.password))||data.confirm!==data.password)throw new Error('تحقّق من شروط كلمة المرور وتطابقها.');
+    await account({action:'setInitialPassword',password:data.password,confirm:data.confirm});
+    location.assign('/library');
+  },report);
+  body.append(form);appendLinks(body,link('العودة إلى دخول الطالب','/'));
 }
 const checks=[
   ['٨ أحرف على الأقل',value=>value.length>=8],
@@ -411,6 +441,8 @@ if(route==='/register')register();
 else if(route==='/verify')verify();
 else if(route==='/reset')reset();
 else if(route==='/staff')login(true);
+else if(route==='/first-login')firstLogin();
+else if(route==='/set-password')setPassword();
 else if(route==='/activate')login(false,true);
 else if(route==='/library'||route==='/workspace')dashboard(route==='/workspace');
 else login();

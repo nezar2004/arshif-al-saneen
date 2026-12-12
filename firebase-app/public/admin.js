@@ -164,6 +164,29 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
         await show(key,'تم طلب إرسال رابط تعيين كلمة المرور. يُفعّل المساعد بريده عند أول دخول.');
       },report);
       box.append(form);
+    }else{
+      const form=node('form','',{class:'admin-student-create'});
+      form.append(node('h3','إضافة طالب وتفعيل الحساب تلقائيًا'));
+      field(form,'الاسم الكامل','fullName',{autocomplete:'name',maxlength:120,minlength:5});
+      field(form,'الرقم الجامعي','number',{inputmode:'numeric',autocomplete:'off',dir:'ltr',maxlength:20,pattern:'[0-9]{1,20}'});
+      const birthWrap=node('label','تاريخ الميلاد (اختياري)'),birth=node('input','',{name:'birth',type:'date',autocomplete:'bday',min:'1900-01-01',max:new Date().toISOString().slice(0,10)});
+      birthWrap.append(birth);form.append(birthWrap);
+      select(form,'الجنس','gender',[['undisclosed','أفضل عدم الإفصاح'],['female','أنثى'],['male','ذكر']]).value='undisclosed';
+      const subjects=await list('subjects'),activeSubjects=subjects.filter(item=>item.active);
+      const subjectBox=node('details','',{class:'admin-student-subjects'}),summary=node('summary','المواد التي يدرسها الطالب (اختياري)');
+      const choices=node('div','',{class:'subjects'});
+      for(const item of activeSubjects){
+        const choice=node('label',item.name),check=node('input','',{type:'checkbox',name:'subjects',value:item.id});
+        choice.prepend(check);choices.append(choice);
+      }
+      subjectBox.append(summary,choices);form.append(subjectBox);
+      form.append(node('p','سيظهر للطالب رابط «تفعيل حساب جديد». يكتب الرقم الجامعي ثم ينشئ كلمة المرور بنفسه.',{class:'muted'}));
+      submit(form,'إضافة الطالب وتفعيله',async data=>{
+        const selected=Array.from(form.querySelectorAll('input[name="subjects"]:checked'),input=>input.value);
+        const result=await manage({action:'createStudent',...data,subjects:selected});
+        await show(key,'تمت إضافة الطالب وتفعيل حسابه. الرقم الجامعي: '+result.number+' — يمكنه الآن اختيار «تفعيل حساب جديد» وإنشاء كلمة المرور.');
+      },report);
+      box.append(form);
     }
     let records=assistants?roles.filter(item=>item.role==='assistant'):[];
     const total=node('p','جارٍ تحميل عدد الطلاب…',{class:'muted',role:'status'});
@@ -193,7 +216,7 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
           await manage({action:'clearStudentWarning',uid:item.id});
           await show(key,'تم رفع التقييد عن الحساب.');
         }));
-        const itemRow=row(label+(record?.active?' · مفعّل':' · موقوف')+(record?.warning?' · عليه تنبيه':''),...controls);
+        const itemRow=row(label+(record?.active?' · مفعّل':' · موقوف')+(record?.firstLogin?' · بانتظار كلمة المرور':'')+(record?.warning?' · عليه تنبيه':''),...controls);
         if(!assistants&&fullAccess){
           const warningToggle=node('button','!',{
             type:'button',class:'warning-trigger',
