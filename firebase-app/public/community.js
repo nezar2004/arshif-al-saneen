@@ -395,7 +395,18 @@ export function communityPanel({main,user,db,community,reminderRequest,node,name
         const drawLine=(source,target)=>{let d;if(target[8]>source[8]+H){const x1=source[7]+W/2,y1=source[8]+H,x2=target[7]+W/2,y2=target[8],m=target[8]-12;d=`M${x1} ${y1}V${m}H${x2}V${y2-2}`;}else{const right=target[7]>source[7],x1=right?source[7]+W:source[7],x2=right?target[7]:target[7]+W;d=`M${x1} ${source[8]+H/2}H${(x1+x2)/2}V${target[8]+H/2}H${x2+(right?-2:2)}`;}const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('class','cis-tree-line');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke-width','3');path.setAttribute('stroke',posterDone.has(source[0])?'#17904c':colors[source[5]]);path.setAttribute('marker-end','url(#cis-tree-arrow)');lineGroup.append(path);};
         const renderTree=()=>{canvas.querySelectorAll('.cis-tree-course').forEach(element=>element.remove());lineGroup.replaceChildren();for(const item of treeCourses.filter(course=>course[6]==='core')){const button=makeCourse(item);button.style.left=item[7]+'px';button.style.top=item[8]+'px';canvas.append(button);item[4].forEach(prereq=>{const source=posterBy.get(prereq);if(source&&source[6]==='core')drawLine(source,item);});}groupsNodeWrap.replaceChildren();for(const group of Object.keys(treeGroups)){const section=node('section','',{class:'cis-tree-group'}),headingNode=node('h3',treeGroups[group][0]+' · منجز '+treeCourses.filter(item=>item[6]===group&&posterDone.has(item[0])).reduce((sum,item)=>sum+item[3],0)),list=node('div','',{class:'list'});treeCourses.filter(item=>item[6]===group).forEach(item=>list.append(makeCourse(item,true)));section.append(headingNode,list);groupsNodeWrap.append(section);}};
         resetNode.onclick=async()=>{resetNode.disabled=true;treeStatus.textContent='جارٍ مسح التحديد…';posterDone.clear();try{await plannerSave({op:'savePlan',major,completed:[]});treeStatus.textContent='تم بدء الخطة من جديد.';renderTree();updateTree();}catch{treeStatus.textContent='تعذّر مسح التحديد.';}finally{resetNode.disabled=false;}};
-        const fitTree=()=>{const width=wrap.clientWidth-16;canvas.style.zoom=Math.max(.6,Math.min(1,width/1450));};
+        const fitTree=()=>{
+          const rawWidth=1450,rawHeight=parseFloat(canvas.style.height)||620;
+          const available=Math.max(280,wrap.clientWidth-16),fitScale=Math.min(1,available/rawWidth);
+          // Keep cards readable on phones; when they cannot fit, scroll only
+          // inside the plan instead of widening the whole page.
+          const scale=Math.max(.6,fitScale);
+          canvas.style.zoom='1';
+          canvas.style.transform=`scale(${scale})`;
+          canvas.style.transformOrigin='top left';
+          wrap.style.height=Math.ceil(rawHeight*scale)+16+'px';
+          wrap.style.overflowX=fitScale<.6?'auto':'hidden';
+        };
         page.append(top,wrap,groupsNodeWrap,treeStatus);interactiveBody.replaceChildren(page);renderTree();updateTree();fitTree();window.addEventListener('resize',fitTree);return;
       }
       const groupValues=Object.values(curriculum.groups),allHours=groupValues.some(group=>group.limit>0)?courses.filter(course=>course.group==='core').reduce((sum,course)=>sum+course.hours,0)+groupValues.reduce((sum,group)=>sum+group.limit,0):courses.reduce((sum,course)=>sum+course.hours,0);
