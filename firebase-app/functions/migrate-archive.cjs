@@ -11,9 +11,16 @@
  */
 const {initializeApp,cert}=require('firebase-admin/app');
 const {getFirestore}=require('firebase-admin/firestore');
+const {readFileSync}=require('node:fs');
 
 const primaryJson=process.env.ARCHIVE_FIREBASE_CREDENTIALS;
-const archiveJson=process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS;
+let archiveJson=process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS;
+if(!archiveJson){
+  try{archiveJson=readFileSync(
+    process.env.ARCHIVE_LIBRARY_FIREBASE_CREDENTIALS_FILE||'/etc/secrets/archive-library-service-account.json',
+    'utf8'
+  );}catch{}
+}
 if(!primaryJson||!archiveJson)throw new Error('Set both Firebase credential environment variables before migrating.');
 
 const primaryApp=initializeApp({credential:cert(JSON.parse(primaryJson))},'migration-primary');
