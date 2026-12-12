@@ -45,6 +45,19 @@ const numberOf=value=>{
   return number;
 };
 const text=(value,max)=>typeof value==='string'&&value.trim().length<=max?value.trim():'';
+// Public, read-heavy data can be served by the Cloudflare D1 edge worker.
+// Keep Firebase as the authoritative fallback until the corresponding rows
+// have been synchronized into D1.
+const d1ApiUrl=text(process.env.D1_API_URL,500).replace(/\/+$/,'');
+async function d1Public(path){
+  if(!d1ApiUrl)return null;
+  try{
+    const response=await fetch(d1ApiUrl+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(2500)});
+    if(!response.ok)return null;
+    const value=await response.json();
+    return value&&typeof value==='object'?value:null;
+  }catch{return null;}
+}
 const courseSections={
   CIS:'CIS — نظم المعلومات الحاسوبية',CS:'CS — علوم الحاسوب',CYS:'CYS — الأمن السيبراني',
   BIT:'BIT — تكنولوجيا معلومات الأعمال',DA:'DA — علم البيانات والذكاء الاصطناعي',LAB:'LAB — اللابات'
@@ -481,6 +494,10 @@ async function activeStudent(request){
   return profileData;
 }
 exports.announcements=onCall({maxInstances:5},async request=>{
+  const edge=await d1Public('/api/announcements');
+  if(edge?.source==='d1'){
+    return {text:text(edge.text,280)||'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.',active:edge.active!==false};
+  }
   const snap=await db.doc('siteConfig/announcement').get();
   const value=snap.data()||{};
   return {text:text(value.text,280)||'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.',active:value.active!==false};

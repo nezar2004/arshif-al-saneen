@@ -21,6 +21,8 @@ services:
         value: arshif-library-7a5fd
       - key: ARCHIVE_LIBRARY_ENABLED
         value: "true"
+      - key: D1_API_URL
+        value: https://arshif-saneen-d1-api.nezarcaht.workers.dev
       - key: ARCHIVE_WEB_API_KEY
         sync: false
       - key: ARCHIVE_SUPABASE_URL
