@@ -70,17 +70,23 @@ function subjectSectionFromId(id){
   return courseSections[prefix]||'';
 }
 async function archiveLibraryCatalog(){
-  const edge=await d1Public('/api/catalog');
-  if(edge?.source==='d1'&&Array.isArray(edge.subjects)&&edge.subjects.length)
-    return edge.subjects.map(item=>({id:String(item.id??''),name:text(item.name,180)||String(item.id??''),section:text(item.section,160)||subjectSectionFromId(item.id),active:item.active!==false})).filter(item=>item.id);
   if(archiveSubjectCache&&archiveSubjectCache.expiresAt>Date.now())return archiveSubjectCache.value;
   if(!archiveSubjectPromise)archiveSubjectPromise=(async()=>{
-    const items=await archiveDb.collection('examBatches').select('subject','subjectName','section').get();
-    const values=new Map();
+    const [itemsResult,primaryResult]=await Promise.allSettled([
+      archiveDb.collection('examBatches').select('subject','subjectName','section').get(),
+      db.collection('subjects').where('active','==',true).select('name','section').get()
+    ]);
+    const items=itemsResult.status==='fulfilled'?itemsResult.value:{docs:[]};
+    const primarySubjects=primaryResult.status==='fulfilled'?primaryResult.value:{docs:[]};
+    const values=new Map(primarySubjects.docs.map(item=>{
+      const value=item.data()||{},id=item.id;
+      return [id,{id,name:text(value.name,180)||id,section:text(value.section,160)||subjectSectionFromId(id),active:true}];
+    }));
     for(const item of items.docs){
       const value=item.data()||{},id=String(value.subject??'').trim();
       if(!id)continue;
-      values.set(id,{id,name:text(value.subjectName,180)||id,section:text(value.section,160)||subjectSectionFromId(id),active:true});
+      const previous=values.get(id);
+      values.set(id,{id,name:previous?.name||text(value.subjectName,180)||id,section:previous?.section||text(value.section,160)||subjectSectionFromId(id),active:previous?.active!==false});
     }
     return [...values.values()];
   })().then(value=>{archiveSubjectCache={value,expiresAt:Date.now()+5*60_000};return value;}).finally(()=>{archiveSubjectPromise=null;});
