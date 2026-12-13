@@ -70,9 +70,9 @@ function subjectSectionFromId(id){
   return courseSections[prefix]||'';
 }
 async function archiveLibraryCatalog(){
-  // The archive Firebase project is the source of truth for the library.
-  // Do not let a stale/partial edge catalog hide valid archive batches.
-  // (D1 is still used for announcements and other public read-heavy data.)
+  const edge=await d1Public('/api/catalog');
+  if(edge?.source==='d1'&&Array.isArray(edge.subjects)&&edge.subjects.length)
+    return edge.subjects.map(item=>({id:String(item.id??''),name:text(item.name,180)||String(item.id??''),section:text(item.section,160)||subjectSectionFromId(item.id),active:item.active!==false})).filter(item=>item.id);
   if(archiveSubjectCache&&archiveSubjectCache.expiresAt>Date.now())return archiveSubjectCache.value;
   if(!archiveSubjectPromise)archiveSubjectPromise=(async()=>{
     const items=await archiveDb.collection('examBatches').select('subject','subjectName','section').get();
@@ -550,15 +550,11 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
           archiveLibraryCatalog(),
           archiveDb.collection('examBatches').select('title','subject','year','term','kind','files','createdAt','views','sourceOrder').get()
         ]);
-        console.log(JSON.stringify({libraryList:'loaded',subjectCount:subjects.length,batchCount:items.size,archiveProject:archiveApp?.options?.projectId??null}));
         const active=new Set(subjects.map(item=>item.id));
         const exams=items.docs.flatMap(doc=>{
-            const {title,subject,year,term,kind,files,createdAt,views,sourceOrder}=doc.data()||{};
+            const {title,subject,year,term,kind,files,createdAt,views,sourceOrder}=doc.data();
             if(!active.has(subject))return [];
-            const fileList=Array.isArray(files)?files:[];
-            const createdAtMs=typeof createdAt?.toMillis==='function'?createdAt.toMillis():Number(createdAt)||0;
-            if(!fileList.length)return [];
-            return [{id:doc.id,title,subject,year,term,kind,count:fileList.length,createdAt:createdAtMs,views:Number(views)||0,sourceOrder:sourceOrder??null}];
+            return [{id:doc.id,title,subject,year,term,kind,count:files.length,createdAt:createdAt.toMillis(),views:views??0,sourceOrder:sourceOrder??null}];
         });
         return {exams:exams.sort((a,b)=>a.sourceOrder!==null&&b.sourceOrder!==null?
           a.sourceOrder-b.sourceOrder:a.sourceOrder===null&&b.sourceOrder!==null?-1:
@@ -609,7 +605,6 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
   ]);
     return {type:'image/jpeg',content:marked.toString('base64')};
   }catch(error){
-    console.error(JSON.stringify({libraryError:error?.code??null,details:error?.details||error?.message||String(error),archiveProject:archiveApp?.options?.projectId??null}));
     if(quotaExceeded(error))throw new HttpsError('resource-exhausted','تم تجاوز حصة قراءة قاعدة البيانات اليومية. ستعود الخدمة بعد إعادة ضبط الحصة.');
     throw error;
   }
