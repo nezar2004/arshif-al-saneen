@@ -369,18 +369,27 @@ exports.management=onCall({maxInstances:5},async request=>{
     if(subjectSnapshots.some(snap=>snap.data()?.active!==true))invalid('إحدى المواد المختارة غير متاحة.');
     const email=number+'@ses.yu.edu.jo', index=db.doc('studentNumbers/'+number);
     if((await index.get()).exists)throw new HttpsError('already-exists','هذا الرقم الجامعي مرتبط بحساب.');
-    let created;
+    let created,existing=false;
     try{
-      created=await auth.createUser({email,emailVerified:true,disabled:false,displayName:fullName,password:randomBytes(32).toString('base64url')+'aA!3'});
+      try{created=await auth.getUserByEmail(email);existing=true;}
+      catch(error){if(error.code!=='auth/user-not-found')throw error;}
+      if(existing){
+        const [existingRole,existingProfile]=await db.getAll(db.doc('roles/'+created.uid),db.doc('students/'+created.uid));
+        if(existingRole.exists||existingProfile.exists)
+          throw new HttpsError('already-exists','هذا الرقم الجامعي مرتبط بحساب مكتمل بالفعل. استخدم حساب الطالب الموجود بدل إضافته مرة ثانية.');
+        created=await auth.updateUser(created.uid,{emailVerified:true,disabled:false,displayName:created.displayName||fullName});
+      }else{
+        created=await auth.createUser({email,emailVerified:true,disabled:false,displayName:fullName,password:randomBytes(32).toString('base64url')+'aA!3'});
+      }
       const now=Timestamp.now(), profile=db.doc('students/'+created.uid), roleRef=db.doc('roles/'+created.uid);
       await db.runTransaction(async tx=>{
         if((await tx.get(index)).exists)throw new HttpsError('already-exists','هذا الرقم الجامعي مرتبط بحساب.');
         tx.create(index,{uid:created.uid,email});
         tx.create(profile,{number,fullName,email,gender,birth,subjects:choices,createdAt:now,createdBy:request.auth.uid});
-        tx.create(roleRef,{role:'student',active:true,firstLogin:true,email,createdAt:now,createdBy:request.auth.uid});
+        tx.create(roleRef,{role:'student',active:true,firstLogin:existing?!created.metadata?.lastSignInTime:true,email,createdAt:now,createdBy:request.auth.uid});
       });
     }catch(error){
-      if(created)await auth.deleteUser(created.uid).catch(()=>{});
+      if(created&&!existing)await auth.deleteUser(created.uid).catch(()=>{});
       throw error;
     }
     return {ok:true,number,email};
