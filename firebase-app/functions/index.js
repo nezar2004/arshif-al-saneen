@@ -528,13 +528,21 @@ async function activeStudent(request){
   return profileData;
 }
 exports.announcements=onCall({maxInstances:5},async request=>{
-  const edge=await d1Public('/api/announcements');
-  if(edge?.source==='d1'){
-    return {text:text(edge.text,280)||'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.',active:edge.active!==false};
+  const fallback='تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
+  // The admin editor writes the primary Firebase document. Read it first so
+  // a stale edge copy cannot hide a newly saved announcement from students.
+  try{
+    const snap=await db.doc('siteConfig/announcement').get();
+    if(snap.exists){
+      const value=snap.data()||{};
+      return {text:text(value.text,280)||fallback,active:value.active!==false};
+    }
+  }catch(error){
+    console.warn('announcement primary read failed',error?.message||String(error));
   }
-  const snap=await db.doc('siteConfig/announcement').get();
-  const value=snap.data()||{};
-  return {text:text(value.text,280)||'تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.',active:value.active!==false};
+  const edge=await d1Public('/api/announcements');
+  if(edge?.source==='d1')return {text:text(edge.text,280)||fallback,active:edge.active!==false};
+  return {text:fallback,active:true};
 });
 const push=require('./reminder-push.cjs').reminderPush({db});
 exports.reminders=onCall({maxInstances:5},async request=>{
