@@ -175,3 +175,9 @@
    when a phone cannot show readable cards at once. */
 .official-plan,.interactive-plan,.cis-tree-page{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
 .cis-tree-page .cis-tree-wrap{max-width:100%;overflow-y:hidden;direction:ltr;overscroll-behavior-inline:contain}
+
+/* The authentication cover uses only the complete original channel logo. */
+.channel-art{position:absolute;inset:0;display:grid;place-items:center;padding:18px;z-index:1}
+.channel-art img{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+@media(min-width:820px){.channel-art{padding:24px}.channel-art img{width:100%;height:100%;object-fit:contain}}
+@media(max-width:819px){.channel-art{padding:14px}.channel-art img{width:100%;height:100%;object-fit:contain}}
