@@ -41,6 +41,7 @@ if(archiveApp){
     .catch(error=>console.error(JSON.stringify({archiveProbe:'error',code:error?.code??null,details:error?.details||error?.message||String(error)})));
 }
 const activeStudentCache=new Map();
+const studentWatermarkCache=new Map();
 let libraryCatalogCache=null,libraryCatalogPromise=null;
 let archiveSubjectCache=null,archiveSubjectPromise=null;
 const quotaExceeded=error=>Number(error?.code)===8||/quota exceeded|resource_exhausted/i.test(`${error?.details??''} ${error?.message??''} ${String(error)}`);
@@ -156,6 +157,10 @@ exports.accounts=onCall({maxInstances:5},async request=>{
       tx.create(role,{role:'student',active:true});
       tx.delete(pending);
     });
+    // Keep the student name in Firebase Auth as well as the profile document.
+    // The image service receives the Auth token and uses this value for the
+    // watermark, so newly completed registrations show the real name.
+    try{await auth.updateUser(uid,{displayName:record.fullName});}catch{}
     return {ok:true};
   }
   if(['warningStatus','resolveNameWarning','acknowledgeWarning'].includes(data.action)){
@@ -536,6 +541,27 @@ async function activeStudent(request){
   activeStudentCache.set(uid,{profile:profileData,expiresAt:Date.now()+60_000});
   return profileData;
 }
+async function watermarkName(request){
+  const tokenName=text(request.auth?.token?.name,120);
+  if(tokenName&&tokenName!=='طالب')return tokenName;
+  const uid=request.auth.uid;
+  const cached=studentWatermarkCache.get(uid);
+  if(cached&&cached.expiresAt>Date.now())return cached.name;
+  let name='',authUser=null;
+  try{
+    authUser=await auth.getUser(uid);
+    name=text(authUser.displayName,120);
+  }catch{}
+  if(!name){
+    try{name=text((await db.doc('students/'+uid).get()).data()?.fullName,120);}catch{}
+  }
+  if(name){
+    studentWatermarkCache.set(uid,{name,expiresAt:Date.now()+10*60_000});
+    if(!authUser?.displayName){try{await auth.updateUser(uid,{displayName:name});}catch{}}
+    return name;
+  }
+  return 'طالب';
+}
 exports.announcements=onCall({maxInstances:5},async request=>{
   const fallback='تمت إضافة مواد وأسئلة جديدة إلى أرشيف سنوات IT.';
   // The admin editor writes the primary Firebase document. Read it first so
@@ -593,7 +619,7 @@ exports.library=onCall({memory:'512MiB',maxInstances:5,concurrency:8},async requ
     // use token claims for the watermark and keep all archive reads/writes in
     // the archive project.
     const email=request.auth.token.email||'';
-    const profile={fullName:request.auth.token.name||'طالب',number:email.split('@')[0]||request.auth.uid};
+    const profile={fullName:await watermarkName(request),number:email.split('@')[0]||request.auth.uid};
     if(data.action!=='image'||typeof data.id!=='string'||!uuid.test(data.id)||!Number.isInteger(data.index)||data.index<0)
       invalid('اختر صورة من الامتحان.');
     const exam=await scopedExam(data.id);
