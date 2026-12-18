@@ -36,6 +36,17 @@ export async function adminWorkspace({main,role,user,db,auth,storage,manage,comm
     b.onclick=async()=>{b.disabled=true;report('');try{await run();}catch(error){report(error.message,true);}finally{b.disabled=false;}};
     return b;
   };
+  const exportArchive=button('تحميل الأرشيف الكامل',async()=>{
+    const token=await user.getIdToken();
+    const response=await fetch('/api/export-archive',{headers:{Authorization:'Bearer '+token}});
+    if(!response.ok)throw new Error('تعذّر إنشاء ملف الأرشيف الكامل.');
+    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='arshif-all-exams.zip';document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60_000);
+    report('بدأ تنزيل الأرشيف الكامل.');
+  });
+  exportArchive.className='primary';
+  nav.append(exportArchive);
   const row=(name,...controls)=>{
     const item=node('div','',{class:'admin-row'});
     item.append(node('span',name),...controls);

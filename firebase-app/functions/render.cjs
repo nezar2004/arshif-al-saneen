@@ -19,6 +19,10 @@ for(const name of ['accounts','management','library','community','reminders','an
     catch(error){next(error);}
   });
 }
+app.get('/api/export-archive',async(req,res,next)=>{
+  try{await handlers.archiveExport(req,res);}
+  catch(error){next(error);}
+});
 app.post('/internal/reminders',reminderPush({db:getFirestore()}).dispatch);
 const publicDir=path.join(__dirname,'../public');
 // Serve the single-page app for account activation routes.

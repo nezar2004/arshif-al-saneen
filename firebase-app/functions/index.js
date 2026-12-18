@@ -1,4 +1,4 @@
-const {onCall,HttpsError}=require('firebase-functions/v2/https');
+const {onCall,onRequest,HttpsError}=require('firebase-functions/v2/https');
 const {initializeApp,cert}=require('firebase-admin/app');
 const {getAuth}=require('firebase-admin/auth');
 const {getFirestore,Timestamp,FieldValue}=require('firebase-admin/firestore');
@@ -843,6 +843,137 @@ exports.community=onCall({memory:'256MiB',maxInstances:5},async request=>{
     return {ok:true};
   }
   invalid('العملية غير متاحة.');
+});
+
+// Owner-only source export. The student library intentionally returns
+// watermarked images, while this route streams the original archive files
+// directly from the private storage bucket into one organized ZIP.
+const zipCrcTable=(()=>{
+  const table=new Uint32Array(256);
+  for(let n=0;n<256;n++){
+    let c=n;
+    for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;
+    table[n]=c>>>0;
+  }
+  return table;
+})();
+const zipCrc32=bytes=>{
+  let crc=0xffffffff;
+  for(const byte of bytes)crc=zipCrcTable[(crc^byte)&0xff]^(crc>>>8);
+  return (crc^0xffffffff)>>>0;
+};
+const zipSafeSegment=value=>String(value??'').trim()
+  .replace(/[\\/:*?"<>|]/g,'-').replace(/[\u0000-\u001f]/g,'-').replace(/\s+/g,' ')
+  .replace(/^\.+|\.+$/g,'').slice(0,160)||'غير محدد';
+const zipTermLabels={first:'الفصل الأول',second:'الفصل الثاني',summer:'الفصل الصيفي'};
+const zipKindLabels={mid:'ميد',final:'فاينل',quiz:'كويز',makeup:'ميك أب'};
+const zipSectionKey=value=>{
+  const match=String(value??'').match(/\b(CIS|CS|CYS|BIT|DA|LAB)\b/i);
+  return match?.[1]?.toUpperCase()||'OTHER';
+};
+const zipWrite=async(res,chunk)=>{
+  if(res.write(chunk))return;
+  await new Promise(resolve=>res.once('drain',resolve));
+};
+const zipDosDate=()=>{
+  const now=new Date(),date=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  const time=(now.getHours()<<11)|(now.getMinutes()<<5)|Math.floor(now.getSeconds()/2);
+  return {date,time};
+};
+const zipLocalHeader=(name,crc,size)=>{
+  const nameBytes=Buffer.from(name,'utf8'),{date,time}=zipDosDate();
+  const header=Buffer.alloc(30+nameBytes.length);
+  header.writeUInt32LE(0x04034b50,0);header.writeUInt16LE(20,4);header.writeUInt16LE(0x800,6);
+  header.writeUInt16LE(0,8);header.writeUInt16LE(time,10);header.writeUInt16LE(date,12);
+  header.writeUInt32LE(crc,14);header.writeUInt32LE(size,18);header.writeUInt32LE(size,22);
+  header.writeUInt16LE(nameBytes.length,26);header.writeUInt16LE(0,28);nameBytes.copy(header,30);
+  return header;
+};
+const zipCentralHeader=(entry)=>{
+  const nameBytes=Buffer.from(entry.name,'utf8'),{date,time}=zipDosDate();
+  const header=Buffer.alloc(46+nameBytes.length);
+  header.writeUInt32LE(0x02014b50,0);header.writeUInt16LE(20,4);header.writeUInt16LE(20,6);
+  header.writeUInt16LE(0x800,8);header.writeUInt16LE(0,10);header.writeUInt16LE(time,12);header.writeUInt16LE(date,14);
+  header.writeUInt32LE(entry.crc,16);header.writeUInt32LE(entry.size,20);header.writeUInt32LE(entry.size,24);
+  header.writeUInt16LE(nameBytes.length,28);header.writeUInt16LE(0,30);header.writeUInt16LE(0,32);
+  header.writeUInt16LE(0,34);header.writeUInt16LE(0,36);header.writeUInt32LE(0,38);header.writeUInt32LE(entry.offset,42);
+  nameBytes.copy(header,46);return header;
+};
+
+exports.archiveExport=onRequest({timeoutSeconds:540,memory:'1GiB'},async(req,res)=>{
+  try{
+    if(req.method!=='GET')return res.status(405).json({error:'استخدم طلب GET.'});
+    const match=String(req.get('authorization')||'').match(/^Bearer\s+(.+)$/i);
+    if(!match)throw new Error('missing-auth');
+    const decoded=await auth.verifyIdToken(match[1]);
+    if(!decoded.email_verified)throw new Error('unverified');
+    const role=(await db.doc('roles/'+decoded.uid).get()).data();
+    if(!role?.active||!['owner','assistant'].includes(role.role))throw new Error('not-staff');
+
+    const [batchSnap,subjectSnap]=await Promise.all([
+      archiveDb.collection('examBatches').get(),
+      db.collection('subjects').get()
+    ]);
+    const subjects=new Map(subjectSnap.docs.map(doc=>[doc.id,{id:doc.id,...doc.data()}]));
+    const batches=batchSnap.docs.map(doc=>({id:doc.id,...(doc.data()||{})})).sort((a,b)=>{
+      const sa=subjects.get(a.subject),sb=subjects.get(b.subject);
+      const ak=zipSectionKey(sa?.section||a.section||sa?.name||a.subject),bk=zipSectionKey(sb?.section||b.section||sb?.name||b.subject);
+      return (ak+'|'+(sa?.name||a.subject)).localeCompare(bk+'|'+(sb?.name||b.subject),'ar')||
+        String(a.year||'').localeCompare(String(b.year||''))||String(a.term||'').localeCompare(String(b.term||''))||
+        String(a.kind||'').localeCompare(String(b.kind||''))||String(a.title||'').localeCompare(String(b.title||''),'ar')||a.id.localeCompare(b.id);
+    });
+    const rows=[];
+    for(const batch of batches){
+      const subject=subjects.get(batch.subject)||{};
+      const section=zipSectionKey(subject.section||batch.section||subject.name||batch.subject);
+      const sectionLabel=courseSections[section]||section;
+      const subjectLabel=subject.name||batch.subjectName||batch.subject||'مادة غير محددة';
+      const year=batch.year||'سنة غير محددة';
+      const term=zipTermLabels[batch.term]||batch.term||'فصل غير محدد';
+      const kind=zipKindLabels[batch.kind]||batch.kind||'نوع غير محدد';
+      const title=batch.title||'دفعة '+batch.id;
+      const base=[section,subjectLabel,String(year),term,kind,title].map(zipSafeSegment).join('/');
+      const files=Array.isArray(batch.files)?batch.files:[];
+      files.forEach((path,index)=>rows.push({batch,section,sectionLabel,subjectLabel,year,term,kind,title,base,path,index}));
+    }
+    res.status(200).set({
+      'Content-Type':'application/zip',
+      'Content-Disposition':'attachment; filename="arshif-all-exams.zip"',
+      'Cache-Control':'no-store'
+    });
+    const entries=[],writeEntry=async(name,bytes)=>{
+      const offset=bytesWritten,crc=zipCrc32(bytes),header=zipLocalHeader(name,crc,bytes.length);
+      await zipWrite(res,header);await zipWrite(res,bytes);bytesWritten+=header.length+bytes.length;
+      entries.push({name,crc,size:bytes.length,offset});
+    };
+    let bytesWritten=0;
+    const readme=Buffer.from('أرشيف امتحانات سنوات IT\n\nالترتيب: القسم / المادة / السنة / الفصل / نوع الامتحان / المجموعة.\nتم التصدير من قاعدة الأرشيف الخاصة، والملفات أصلية غير معالجة.\n','utf8');
+    await writeEntry('README.txt',readme);
+    const csvEscape=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
+    const csv=['القسم,المادة,السنة,الفصل,نوع الامتحان,عنوان المجموعة,رقم الصورة,المسار داخل الأرشيف'];
+    for(const row of rows){
+      const extension=String(row.path).split('.').pop().toLowerCase();
+      const name=`${row.base}/${String(row.index+1).padStart(3,'0')}.${extension}`;
+      csv.push([row.sectionLabel,row.subjectLabel,row.year,row.term,row.kind,row.title,row.index+1,name].map(csvEscape).join(','));
+      row.archiveName=name;
+    }
+    await writeEntry('manifest.csv',Buffer.from('\ufeff'+csv.join('\n')+'\n','utf8'));
+    for(const row of rows){
+      const [bytes]=await bucket().file(row.path).download();
+      await writeEntry(row.archiveName,bytes);
+    }
+    const centralOffset=bytesWritten;
+    for(const entry of entries){const header=zipCentralHeader(entry);await zipWrite(res,header);bytesWritten+=header.length;}
+    const centralSize=bytesWritten-centralOffset,end=Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(0,4);end.writeUInt16LE(0,6);
+    end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(centralSize,12);
+    end.writeUInt32LE(centralOffset,16);end.writeUInt16LE(0,20);await zipWrite(res,end);res.end();
+  }catch(error){
+    console.error('archive export failed',error?.message||String(error));
+    if(res.headersSent)return res.destroy(error);
+    const authError=['missing-auth','unverified','not-staff'].includes(error?.message);
+    res.status(authError?403:500).json({error:authError?'لا تملك صلاحية تصدير الأرشيف.':'تعذّر إنشاء الأرشيف الآن.'});
+  }
 });
 
 
