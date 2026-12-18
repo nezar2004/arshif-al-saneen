@@ -957,10 +957,21 @@ exports.archiveExport=onRequest({timeoutSeconds:540,memory:'1GiB'},async(req,res
       csv.push([row.sectionLabel,row.subjectLabel,row.year,row.term,row.kind,row.title,row.index+1,name].map(csvEscape).join(','));
       row.archiveName=name;
     }
+    console.log(JSON.stringify({archiveExportStart:true,batches:batches.length,files:rows.length}));
     await writeEntry('manifest.csv',Buffer.from('\ufeff'+csv.join('\n')+'\n','utf8'));
-    for(const row of rows){
-      const [bytes]=await bucket().file(row.path).download();
-      await writeEntry(row.archiveName,bytes);
+    // Download a small group at a time so a slow object does not hold up the
+    // whole export.  Writing remains ordered, which keeps the ZIP deterministic.
+    const exportBucket=bucket();
+    const groupSize=8;
+    for(let start=0;start<rows.length;start+=groupSize){
+      const group=rows.slice(start,start+groupSize);
+      const downloaded=await Promise.all(group.map(async row=>{
+        const [bytes]=await exportBucket.file(row.path).download();
+        return {row,bytes};
+      }));
+      for(const {row,bytes} of downloaded)await writeEntry(row.archiveName,bytes);
+      if((start+group.length)%40===0||start+group.length===rows.length)
+        console.log(JSON.stringify({archiveExportProgress:start+group.length,total:rows.length}));
     }
     const centralOffset=bytesWritten;
     for(const entry of entries){const header=zipCentralHeader(entry);await zipWrite(res,header);bytesWritten+=header.length;}
